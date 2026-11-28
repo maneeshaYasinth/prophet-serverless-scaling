@@ -1941,3 +1941,36 @@ resolved; details are in the run entries named.
   (64.53) starts before the PC period and is already outside it, so nothing changes.
   After the handover, C3 v3 cuts felt cold starts by 58% on seed 7 (129 vs 310) and 55%
   on seed 9 (53 vs 119); C2 does not help on either measure (341 vs 310).
+
+### Run: 2026-11-28-2
+- Condition: C1 reactive baseline (no PC), `traffic`; first run of the steady row
+- Traffic pattern: steady (`TrafficPatternShape`, `SEED=7`, `USER_RPS=10`, `NOISE_PCT=10`,
+  `DRIFT_PCT=20`), 155 min
+- Data source: EC2 load generator (c7i-flex.large, commit `5285da4`,
+  `LOCUST_PROCESSES=2`), run `20261128-0723_steady_c1_traffic`; fresh version 30.
+  CloudWatch export `data/processed/steady_c1_seed7_ec2_run1.csv` (fetched 2026-11-28,
+  without PC metrics: C1 has no PC)
+- Duration / sample size: 155 min, 07:23:42-09:58 UTC, 2,066,785 requests, 0 failures
+- Results (`run_analysis.py`, `results/analysis/20261128-0723_steady_c1_traffic.json`):
+  - Felt cold starts (> 1 s): warm-up (min 0-63) 20 (start-up), PC period (min 65-155)
+    **1** (after handover also 1); on-demand inits 26 / 23
+  - P95 / P99 / P99.9: warm-up 43.9 / 46.9 / 65.4 ms; PC period 43.8 / 46.6 / 64.2 ms
+  - Cost per request: $2.115e-7 (no PC)
+  - CloudWatch: 13,249 invocations/min mean (~221 req/s), concurrency 9-25 (median 19)
+- Replay preview (no AWS, this run's CloudWatch data, `--history-start 2026-11-28T07:24`,
+  pooled calibration x 1.26):
+
+  | Condition | Actions (keep / raise / lower) | Configured env-min | Minutes usable PC < concurrency | Shortfall env-min |
+  |---|---|---|---|---|
+  | C2 | 85 / 5 / 3 | 1,477 | 70/91 | 325 |
+  | C3 v3 | 58 / 19 / 16 | 1,705 | 53/91 | 171 |
+
+  - C3 v3 Layer 3: 5 flagged minutes, 0 overrides; Layer 4: 0 restarts
+- Notes / anomalies:
+  - Reactive Lambda already serves steady traffic with 1 felt cold start in 91 minutes,
+    so on the cold-start metric C2 and C3 have almost nothing to remove; any PC they
+    allocate shows up as cost. Expected steady-row result, as for seasonal (2026-11-10-3).
+  - Replay PC sits mostly just below measured peak concurrency (usable 15-20 vs median
+    19), as in the seasonal replays (shortfall 223 env-min); the pooled calibration covers
+    ~95% of minutes of its own fit, not of this run.
+- Next step: C2 and C3 v3 steady apply runs, `SEED=7`, 155 min, same protocol.

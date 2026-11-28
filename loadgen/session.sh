@@ -59,7 +59,10 @@ case "${1:-}" in
     ;;
   results)
     aws s3 sync "s3://$BUCKET/data/raw" "$REPO_ROOT/data/raw" --region "$REGION"
-    aws s3 sync "s3://$BUCKET/results" "$REPO_ROOT/results" --region "$REGION"
+    # results/analysis is written on the laptop (run_analysis.py); older copies in the
+    # bucket would overwrite newer local ones (happened 2026-11-28)
+    aws s3 sync "s3://$BUCKET/results" "$REPO_ROOT/results" --region "$REGION" \
+      --exclude "analysis/*"
     ;;
   stop)
     configs="$(pc_configs)"

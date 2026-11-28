@@ -1,0 +1,38 @@
+{
+  "run": "20261128-0723_steady_c1_traffic",
+  "condition": "c1",
+  "pattern": "steady",
+  "seed": 7,
+  "commit": "5285da4",
+  "requests": 2066785,
+  "errors": 0,
+  "warmup": {
+    "requests": 797693,
+    "p95_ms": 43.9,
+    "p99_ms": 46.9,
+    "p999_ms": 65.4,
+    "felt_cold_starts": 20,
+    "on_demand_inits": 26
+  },
+  "pc_period": {
+    "requests": 1239756,
+    "p95_ms": 43.8,
+    "p99_ms": 46.6,
+    "p999_ms": 64.2,
+    "felt_cold_starts": 1,
+    "on_demand_inits": 23
+  },
+  "spikes": [],
+  "pc_period_after_handover": {
+    "requests": 1214988,
+    "p95_ms": 43.8,
+    "p99_ms": 46.6,
+    "p999_ms": 64.1,
+    "felt_cold_starts": 1,
+    "on_demand_inits": 23,
+    "from_minute": 67,
+    "spikes_excluded": []
+  },
+  "pc_allocation_usd": 0.0,
+  "cost_per_request_usd": 2.115e-07
+}

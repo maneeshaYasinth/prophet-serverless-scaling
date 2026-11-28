@@ -2009,3 +2009,50 @@ resolved; details are in the run entries named.
     running at 16:19 UTC and stopped by hand (~3.5 h idle EC2, ~$0.30; PC was already
     none). Cause not checked; check `tmux ls` / the autostop session on the next run.
 - Next step: C3 v3 steady apply, `SEED=7`, 155 min, same protocol.
+
+### Run: 2026-11-28-4
+- Condition: enhanced Prophet C3 v3 (`c3v3` = Layers 1, 2, 3, 4 v2), `--apply`; completes
+  the steady row
+- Traffic pattern: steady, identical to 2026-11-28-2 (C1) and -3 (C2) (`SEED=7`,
+  `USER_RPS=10`, `NOISE_PCT=10`, `DRIFT_PCT=20`), 155 min; CloudWatch invocations per
+  minute mean 13,250 (C1 13,249, C2 13,249)
+- Data source: EC2 load generator (c7i-flex.large, commit `f5bf6cb`,
+  `LOCUST_PROCESSES=2`), run `20261128-1703_steady_c3v3_apply`; fresh version 32; capacity
+  model `ec2_pooled_run1_run2.json` (x 1.26), cap 120, `wait_for_ready`. CloudWatch export
+  (with PC metrics) `data/processed/steady_c3v3_seed7_apply_ec2_run1.csv`. Autostop as a
+  fixed 170-min timer (sleep 10200) worked: instance stopped, PC none afterwards
+- Duration / sample size: 155 min, 17:03:46-19:38 UTC, 2,066,980 requests, 0 failures;
+  first decision 18:07
+- Results, steady row (same traffic), `run_analysis.py`:
+
+  | Period | Condition | P95 / P99 / P99.9 (ms) | Felt cold starts (> 1 s) | On-demand inits |
+  |---|---|---|---|---|
+  | Warm-up 0-63 (no PC) | C1 | 43.9 / 46.9 / 65.4 | 20 | 26 |
+  | | C2 | 43.8 / 46.8 / 66.4 | 20 | 31 |
+  | | C3 v3 | 42.4 / 45.5 / 63.5 | 20 | 35 |
+  | PC period 65-155 | C1 | 43.8 / 46.6 / 64.2 | 1 | 23 |
+  | | C2 | 43.1 / 46.5 / 61.5 | 0 | 12 |
+  | | C3 v3 | 41.9 / 45.3 / 60.3 | **0** | 10 |
+
+  | | C1 | C2 | C3 v3 |
+  |---|---|---|---|
+  | Allocated PC, mean (min) | 0 | 16.1 (15) | 19.0 (18) |
+  | Served by PC / spilled (PC period) | 0% / all | 71% / 357,856 | 82.9% / 211,602 |
+  | PC allocation cost | - | $0.045 | $0.053 |
+  | Cost per request | $2.115e-7 | $2.308e-7 (+9.1%) | $2.338e-7 (+10.5%) |
+
+  - C3 v3 controller: 64 keep, 15 raise, 13 lower; Layer 3 5 flagged minutes, 0
+    overrides; Layer 4 0 restarts. One `no_data` tick at 17:03 (minute 0, before any
+    CloudWatch data; warm-up, no effect)
+  - Replay fidelity: C3 v3 replay on C1's data configured 1,741 env-min, live 1,749 (+0.5%)
+- Notes / anomalies:
+  - Steady row result: both forecasting conditions remove C1's single felt cold start, at
+    +9-11% cost per request. The P99 differences (C3 v3 -1.3 ms vs C1) match the warm-up
+    differences before any PC (C3 v3 -1.4 ms), so they are session effects, not PC:
+    difference-in-differences C2 -0.1 ms, C3 v3 +0.1 ms.
+  - Layer 3 and 4 stayed quiet, as they should on steady traffic (no spikes, no level
+    shift beyond the 20% drift the sliding window already follows).
+  - Same conclusion as seasonal: on predictable traffic reactive Lambda already serves
+    almost every request warm; proactive PC only removes on-demand inits users do not feel.
+- Next step: 3x3 table is complete except seasonal C3, which is v1 (2026-11-10-3). Decide
+  whether to rerun seasonal with C3 v3 (replay predicts ~0.3% capacity difference).

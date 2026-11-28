@@ -1914,3 +1914,30 @@ resolved; details are in the run entries named.
     on seed 9 C3 v3 matched C1. Outside spikes C3 v3 equals or beats C1.
 - Next step: fix the PC handover so the first raise is READY before minute 65 (see
   proposal in chat 2026-11-17), then the steady row.
+
+### Analysis: 2026-11-28-1 (handover-excluded count, no AWS run)
+- What: `run_analysis.py` now also reports `pc_period_after_handover`: the PC period
+  without minutes 65-67 and without any spike that started before minute 67 (with its
+  `spike_window_s`). Rule in `evaluation.handover_end_minute: 67`: the first decision lands
+  in minute 63-65 depending on the run's start second, plus `pc_ready_minutes` (2), so no
+  condition can have PC before about minute 67 (Run 2026-11-17-1). Same rule for C1, C2
+  and C3; reported beside `pc_period`, never instead of it.
+- Re-ran all nine spiky runs (CloudWatch exports in `data/processed/`):
+
+  | Run | Condition, seed | PC period felt | After handover | Warm-up |
+  |---|---|---|---|---|
+  | 2026-11-04-1 | C1, 7 | 386 | 310 | 180 |
+  | 2026-11-04-3 | C2, 7 | 406 | 341 | 234 |
+  | 2026-11-06-1 | L2, 7 | 144 | 144 | 183 |
+  | 2026-11-06-3 | L23, 7 | 143 | 142 | 218 |
+  | 2026-11-10-2 | C3 v1, 7 | 196 | 196 | 208 |
+  | 2026-11-12-3 | C3 v2, 7 | 101 | 101 | 158 |
+  | 2026-11-17-1 | C3 v3, 7 | 206 | 129 | 204 |
+  | 2026-11-12-5 | C1, 9 | 119 | 119 | 291 |
+  | 2026-11-12-6 | C3 v3, 9 | 53 | 53 | 278 |
+
+- Notes: every other number reproduces the log; C2 gives 406 against 407 logged (the
+  earlier scratch script; one request at a period boundary). On seed 9 the first spike
+  (64.53) starts before the PC period and is already outside it, so nothing changes.
+  After the handover, C3 v3 cuts felt cold starts by 58% on seed 7 (129 vs 310) and 55%
+  on seed 9 (53 vs 119); C2 does not help on either measure (341 vs 310).

@@ -184,6 +184,16 @@
       "peak_concurrency": 89
     }
   ],
+  "pc_period_after_handover": {
+    "requests": 1820639,
+    "p95_ms": 67.3,
+    "p99_ms": 99.8,
+    "p999_ms": 179.4,
+    "felt_cold_starts": 53,
+    "on_demand_inits": 54,
+    "from_minute": 67,
+    "spikes_excluded": []
+  },
   "pc_period_inside_spikes": {
     "requests": 776025,
     "p95_ms": 83.8,

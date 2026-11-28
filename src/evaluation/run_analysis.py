@@ -13,7 +13,10 @@ Spike times come from TrafficPatternShape itself (same seed and duration as the 
 Definitions (configs/experiment_config.yaml, evaluation):
     felt cold start   response > felt_cold_start_ms, counted by request start
                       (timestamp - response time)
-    periods           warmup_minutes (no PC anywhere) and pc_period_minutes
+    periods           warmup_minutes (no PC anywhere) and pc_period_minutes; also
+                      pc_period_after_handover: the PC period without minutes before
+                      handover_end_minute and without spikes that started before it
+                      (reported beside pc_period, same rule for every condition)
     cost              requests + on-demand GB-s on the non-PC share + PC duration GB-s on
                       the PC share + PC allocation on allocated PC during the PC period
 
@@ -122,6 +125,18 @@ def analyse(run: str, cw_path: str | None, cfg: dict) -> dict:
             row["peak_concurrency"] = None if mins.empty else int(mins.concurrency.max())
         rows.append(row)
     out["spikes"] = rows
+
+    # Same PC period without the handover (evaluation.handover_end_minute): reported beside
+    # pc_period, identically for every condition
+    h = ev["handover_end_minute"]
+    excl = (minute < h).to_numpy().copy()
+    handover_spikes = []
+    for s, e in spikes:
+        if p0 * 60 - before <= s < h * 60:
+            excl |= ((df.start >= s - before) & (df.start < e + after)).to_numpy()
+            handover_spikes.append(round(s / 60, 2))
+    out["pc_period_after_handover"] = {**period_stats(df[pc_mask & ~excl], felt_ms),
+                                       "from_minute": h, "spikes_excluded": handover_spikes}
     if spikes:
         out["pc_period_inside_spikes"] = period_stats(df[pc_mask & in_spike], felt_ms)
         out["pc_period_outside_spikes"] = period_stats(df[pc_mask & ~in_spike], felt_ms)
@@ -160,7 +175,8 @@ def analyse(run: str, cw_path: str | None, cfg: dict) -> dict:
 def show(r: dict):
     print(f"\n== {r['run']} ({r['condition']}, {r['pattern']}, seed {r['seed']}): "
           f"{r['requests']:,} requests, {r['errors']} errors")
-    for k in ("warmup", "pc_period", "pc_period_inside_spikes", "pc_period_outside_spikes"):
+    for k in ("warmup", "pc_period", "pc_period_after_handover", "pc_period_inside_spikes",
+              "pc_period_outside_spikes"):
         if r.get(k):
             print(f"  {k:<26} {r[k]}")
     for k in ("pc_allocated_mean", "pc_allocated_min", "pc_served_share_pc_period", "spilled_pc_period",

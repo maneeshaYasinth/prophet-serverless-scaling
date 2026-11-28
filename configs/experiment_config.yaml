@@ -111,6 +111,11 @@ evaluation:
   warmup_minutes: [0, 63]      # no PC in any condition: within-run control
   pc_period_minutes: [65, 155] # the controller is in charge (first decision at minute 64)
   spike_window_s: [5, 30]      # a spike's felt cold starts: from 5 s before onset to 30 s after its end
+  # Handover (Run 2026-11-17-1): the first decision lands in minute 63-65 depending on the run's start
+  # second, and PC needs pc_ready_minutes (2) to be READY, so no condition can have PC before ~minute 67.
+  # Reported alongside pc_period, never instead of it: the same period without minutes 65-67 and without
+  # any spike that started before minute 67 (with its spike_window_s). Applied identically to C1, C2, C3
+  handover_end_minute: 67
   pricing:                     # us-east-1 list prices, used for every run so far (ap-south-1 to confirm)
     memory_gb: 0.125                 # sandbox-lambda is 128 MB
     request_usd: 2.0e-7

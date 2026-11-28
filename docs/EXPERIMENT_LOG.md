@@ -1974,3 +1974,38 @@ resolved; details are in the run entries named.
     19), as in the seasonal replays (shortfall 223 env-min); the pooled calibration covers
     ~95% of minutes of its own fit, not of this run.
 - Next step: C2 and C3 v3 steady apply runs, `SEED=7`, 155 min, same protocol.
+
+### Run: 2026-11-28-3
+- Condition: vanilla Prophet (C2), `--apply`; second run of the steady row
+- Traffic pattern: steady, identical to 2026-11-28-2 (`SEED=7`, `USER_RPS=10`,
+  `NOISE_PCT=10`, `DRIFT_PCT=20`), 155 min; CloudWatch invocations per minute mean 13,249
+  in both runs
+- Data source: EC2 load generator (c7i-flex.large, commit `1c1a608`,
+  `LOCUST_PROCESSES=2`), run `20261128-1014_steady_c2_apply`; fresh version 31; capacity
+  model `ec2_pooled_run1_run2.json` (x 1.26), cap 120, `wait_for_ready`. CloudWatch export
+  (with PC metrics) `data/processed/steady_c2_seed7_apply_ec2_run1.csv`
+- Duration / sample size: 155 min, 10:14:23-12:49 UTC, 2,066,889 requests, 0 failures;
+  first decision 11:18; PC none after the run
+- Results (C1 = 2026-11-28-2, same traffic), `run_analysis.py`:
+
+  | Period | Condition | P95 / P99 / P99.9 (ms) | Felt cold starts (> 1 s) | On-demand inits |
+  |---|---|---|---|---|
+  | Warm-up 0-63 (no PC) | C1 | 43.9 / 46.9 / 65.4 | 20 | 26 |
+  | | C2 | 43.8 / 46.8 / 66.4 | 20 | 31 |
+  | PC period 65-155 | C1 | 43.8 / 46.6 / 64.2 | 1 | 23 |
+  | | C2 | 43.1 / 46.5 / 61.5 | **0** | 12 |
+
+  - PC: allocated mean 16.1 (min 15), configured 15-17; 71% of PC-period invocations on
+    provisioned environments, 357,856 spilled
+  - Actions: 81 keep, 6 raise, 4 lower, 1 held; no errors
+  - Cost per request: C1 $2.115e-7, **C2 $2.308e-7 (+9.1%)**; PC allocation $0.045
+  - Replay fidelity: the C2 replay on C1's data (2026-11-28-2) configured 1,509 env-min,
+    the live run 1,494 (-1%)
+- Notes / anomalies:
+  - As expected from C1: one felt cold start to remove, and C2 removed it (1 -> 0), with
+    P99 unchanged (-0.1 ms, below the session spread) and +9% cost. Like seasonal, PC
+    only halves on-demand inits that users did not feel.
+  - Autostop did not shut the instance down after the S3 upload (12:50 UTC); found
+    running at 16:19 UTC and stopped by hand (~3.5 h idle EC2, ~$0.30; PC was already
+    none). Cause not checked; check `tmux ls` / the autostop session on the next run.
+- Next step: C3 v3 steady apply, `SEED=7`, 155 min, same protocol.

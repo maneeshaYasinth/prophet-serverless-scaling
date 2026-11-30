@@ -165,5 +165,6 @@
     "on_demand_inits": 16
   },
   "pc_allocation_usd": 0.0,
-  "cost_per_request_usd": 2.156e-07
+  "cost_per_request_usd": 2.156e-07,
+  "cost_per_request_pc_period_usd": 2.156e-07
 }

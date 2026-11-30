@@ -2056,3 +2056,53 @@ resolved; details are in the run entries named.
     almost every request warm; proactive PC only removes on-demand inits users do not feel.
 - Next step: 3x3 table is complete except seasonal C3, which is v1 (2026-11-10-3). Decide
   whether to rerun seasonal with C3 v3 (replay predicts ~0.3% capacity difference).
+
+### Run: 2026-11-30-1
+- Condition: enhanced Prophet C3 v3 (`c3v3` = Layers 1, 2, 3, 4 v2), `--apply`; seasonal
+  rerun so every C3 cell of the 3x3 uses the same version (C3 v1 seasonal: 2026-11-10-3)
+- Traffic pattern: seasonal, identical to 2026-11-02-1 (C2), 2026-11-03-1 (C1) and
+  2026-11-10-3 (C3 v1) (`SEED=7`, `USER_RPS=10`, `NOISE_PCT=10`, `DRIFT_PCT=20`,
+  **`LOCUST_PROCESSES=1`** as in those runs), 155 min
+- Data source: EC2 load generator (c7i-flex.large, commit `4741ae8`), run
+  `20261130-0459_seasonal_c3v3_apply`; fresh version 33; capacity model
+  `ec2_pooled_run1_run2.json` (x 1.26), cap 120, `wait_for_ready`. CloudWatch export (with
+  PC metrics) `data/processed/seasonal_c3v3_seed7_apply_ec2_run1.csv`. Autostop timer
+  worked; instance stopped, PC none afterwards
+- Duration / sample size: 155 min, 04:59:54-07:35 UTC, 2,073,904 requests, 0 failures
+- Results, seasonal row (`run_analysis.py`; C1/C2/C3 v1 re-analysed with it, see below),
+  PC period (min 65-155):
+
+  | | C1 | C2 | C3 v1 | C3 v3 |
+  |---|---|---|---|---|
+  | P95 / P99 / P99.9 (ms) | 46.5 / 50.8 / 83.9 | 45.0 / 47.8 / 67.3 | 45.3 / 48.9 / 80.2 | 43.9 / 48.0 / 72.5 |
+  | Warm-up P99 (ms, no PC) | 50.4 | 48.4 | 48.9 | 47.6 |
+  | P99 change, warm-up to PC period | +0.4 | -0.6 | 0.0 | +0.4 |
+  | Felt cold starts (> 1 s) | 3 | 8 | 6 | **6** |
+  | Warm-up felt (control) | 23 | 33 | 20 | 20 |
+  | On-demand inits | 75 | 24 | 27 | 27 |
+  | Allocated PC, mean (min) | 0 | 16.3 (7) | 18.6 (8) | 19.4 (10) |
+  | Served by PC / spilled | 0% / all | 70.7% / 358,226 | 78.5% / 261,726 | 81.2% / 231,056 |
+  | Cost per request, PC period | $2.14e-7 | $2.45e-7 (+15%) | $2.50e-7 (+17%) | $2.51e-7 (+17%) |
+  | Cost per request, whole run | $2.14e-7 | $2.32e-7 (+8%) | $2.35e-7 (+10%) | $2.35e-7 (+10%) |
+
+  - C3 v3 controller: 32 lower, 26 raise, 20 held, 14 keep; configured 10-30, 1,894
+    env-min; Layer 3 12 flagged minutes, 6 overrides; Layer 4 v2 0 restarts (v1: 1). One
+    `no_data` tick at minute 0 (no effect)
+- Cost method (applies to the whole 3x3): seasonal costs logged up to 2026-11-10-3 were
+  per request over minutes 65-155; spiky and steady costs were over the whole run (also
+  `run_analysis.py`'s `cost_per_request_usd`). `run_analysis.py` now also writes
+  `cost_per_request_pc_period_usd` (same formula over the PC period, with that period's
+  PC-served share). Re-ran all 16 live runs: every other number unchanged (diff = the new
+  field only). The PC-period figure for seasonal C2 / C3 v1 is $2.45e-7 / $2.50e-7 against
+  $2.49e-7 / $2.54e-7 logged by the scratch script (-1.5%). Seasonal C2's PC metrics were
+  re-fetched at 5-min resolution (1-min data past CloudWatch's 15-day retention):
+  `seasonal_c2_apply_ec2_run1_5min.csv`; its PC-served share reproduces the logged 70.7%.
+  Report both cost figures and say which; the PC period is where the strategies differ.
+- Notes / anomalies:
+  - C3 v3 matches C3 v1 on seasonal: 6 vs 6 felt cold starts, +4% PC, same cost, and its
+    P99 change from warm-up equals C1's (+0.4 ms). Seasonal row conclusion unchanged:
+    proactive PC does not reduce felt cold starts or P99 here and costs +15-17% per
+    request in the PC period.
+  - Layer 4 v2 made no restart where v1 made one, as intended (v2 restarts only on
+    upward drift outside Layer 3's flagged minutes).
+- 3x3 status: complete, all C3 cells C3 v3, `SEED=7` (spiky also `SEED=9` for C1, C3 v3).

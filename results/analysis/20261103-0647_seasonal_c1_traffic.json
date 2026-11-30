@@ -1,0 +1,39 @@
+{
+  "run": "20261103-0647_seasonal_c1_traffic",
+  "condition": "c1",
+  "pattern": "seasonal",
+  "seed": 7,
+  "commit": "870fcfd",
+  "requests": 2073487,
+  "errors": 0,
+  "warmup": {
+    "requests": 802291,
+    "p95_ms": 46.2,
+    "p99_ms": 50.4,
+    "p999_ms": 76.2,
+    "felt_cold_starts": 23,
+    "on_demand_inits": 58
+  },
+  "pc_period": {
+    "requests": 1229070,
+    "p95_ms": 46.5,
+    "p99_ms": 50.8,
+    "p999_ms": 83.9,
+    "felt_cold_starts": 3,
+    "on_demand_inits": 75
+  },
+  "spikes": [],
+  "pc_period_after_handover": {
+    "requests": 1190275,
+    "p95_ms": 46.5,
+    "p99_ms": 50.8,
+    "p999_ms": 84.2,
+    "felt_cold_starts": 3,
+    "on_demand_inits": 75,
+    "from_minute": 67,
+    "spikes_excluded": []
+  },
+  "pc_allocation_usd": 0.0,
+  "cost_per_request_usd": 2.141e-07,
+  "cost_per_request_pc_period_usd": 2.14e-07
+}

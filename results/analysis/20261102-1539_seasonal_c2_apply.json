@@ -1,0 +1,49 @@
+{
+  "run": "20261102-1539_seasonal_c2_apply",
+  "condition": "c2",
+  "pattern": "seasonal",
+  "seed": 7,
+  "commit": "b6ce585",
+  "requests": 2073629,
+  "errors": 0,
+  "warmup": {
+    "requests": 802139,
+    "p95_ms": 45.5,
+    "p99_ms": 48.4,
+    "p999_ms": 70.4,
+    "felt_cold_starts": 33,
+    "on_demand_inits": 56
+  },
+  "pc_period": {
+    "requests": 1229310,
+    "p95_ms": 45.0,
+    "p99_ms": 47.8,
+    "p999_ms": 67.3,
+    "felt_cold_starts": 8,
+    "on_demand_inits": 24
+  },
+  "spikes": [],
+  "pc_period_after_handover": {
+    "requests": 1190506,
+    "p95_ms": 45.0,
+    "p99_ms": 47.8,
+    "p999_ms": 67.1,
+    "felt_cold_starts": 8,
+    "on_demand_inits": 24,
+    "from_minute": 67,
+    "spikes_excluded": []
+  },
+  "pc_allocated_mean": 16.3,
+  "pc_allocated_min": 7,
+  "actions": {
+    "lower": 37,
+    "held": 22,
+    "raise": 19,
+    "keep": 14
+  },
+  "pc_served_share_pc_period": 0.707,
+  "spilled_pc_period": 358226,
+  "pc_allocation_usd": 0.046,
+  "cost_per_request_usd": 2.323e-07,
+  "cost_per_request_pc_period_usd": 2.453e-07
+}

@@ -169,6 +169,15 @@ def analyse(run: str, cw_path: str | None, cfg: dict) -> dict:
                  + gb_s * share * pr["pc_duration_gb_s_usd"] + alloc_usd)
         out["pc_allocation_usd"] = round(alloc_usd, 3)
         out["cost_per_request_usd"] = float(f"{total / len(df):.3e}")
+        # Same formula over the PC period only (the minutes the strategies differ in), with
+        # that period's PC-served share; the whole-run figure above dilutes it with the
+        # warm-up, where no condition has PC. Seasonal runs up to 2026-11-10-3 logged this one
+        pdf = df[pc_mask]
+        p_share = 0.0 if log is None else out.get("pc_served_share_pc_period", share)
+        p_gb_s = pdf.billed.sum() / 1000 * pr["memory_gb"]
+        p_total = (len(pdf) * pr["request_usd"] + p_gb_s * (1 - p_share) * pr["on_demand_gb_s_usd"]
+                   + p_gb_s * p_share * pr["pc_duration_gb_s_usd"] + alloc_usd)
+        out["cost_per_request_pc_period_usd"] = float(f"{p_total / len(pdf):.3e}")
     return out
 
 
@@ -180,7 +189,8 @@ def show(r: dict):
         if r.get(k):
             print(f"  {k:<26} {r[k]}")
     for k in ("pc_allocated_mean", "pc_allocated_min", "pc_served_share_pc_period", "spilled_pc_period",
-              "pc_allocation_usd", "cost_per_request_usd", "actions", "window_restarts"):
+              "pc_allocation_usd", "cost_per_request_usd", "cost_per_request_pc_period_usd", "actions",
+              "window_restarts"):
         if k in r:
             print(f"  {k:<26} {r[k]}")
     if r["spikes"]:

@@ -34,5 +34,6 @@
     "spikes_excluded": []
   },
   "pc_allocation_usd": 0.0,
-  "cost_per_request_usd": 2.115e-07
+  "cost_per_request_usd": 2.115e-07,
+  "cost_per_request_pc_period_usd": 2.115e-07
 }

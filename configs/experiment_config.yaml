@@ -123,6 +123,32 @@ evaluation:
     pc_allocation_gb_s_usd: 4.1667e-6  # charged on allocated PC (controller log), minutes in pc_period
     pc_duration_gb_s_usd: 9.7222e-6    # on the share served by PC (CloudWatch ProvisionedConcurrencyInvocations)
 
+demo:
+  # src/demo/dashboard.py (streamlit run src/demo/dashboard.py). Replay needs a run's client log
+  # (data/raw), decision log (results/controller, not for C1) and CloudWatch export (below);
+  # comparison runs need only the client log. Per-minute summaries are cached in results/demo/
+  cloudwatch_exports:
+    20261104-0439_spiky_c1_traffic: data/processed/spiky_c1_ec2_run2.csv
+    20261104-0848_spiky_c2_apply: data/processed/spiky_c2_apply_ec2_run1.csv
+    20261106-0420_spiky_c3-layer2_apply: data/processed/spiky_c3l2_apply_ec2_run1.csv
+    20261106-0809_spiky_c3-layer23_apply: data/processed/spiky_c3l23_apply_ec2_run1.csv
+    20261110-0925_spiky_c3_apply: data/processed/spiky_c3full_apply_ec2_run1.csv
+    20261112-0732_spiky_c3v2_apply: data/processed/spiky_c3v2_apply_ec2_run1.csv
+    20261112-1122_spiky_c1_traffic: data/processed/spiky_c1_seed9_ec2_run1.csv
+    20261112-1408_spiky_c3v3_apply: data/processed/spiky_c3v3_seed9_apply_ec2_run1.csv
+    20261117-0622_spiky_c3v3_apply: data/processed/spiky_c3v3_seed7_apply_ec2_run1.csv
+    20261128-0723_steady_c1_traffic: data/processed/steady_c1_seed7_ec2_run1.csv
+    20261128-1014_steady_c2_apply: data/processed/steady_c2_seed7_apply_ec2_run1.csv
+    20261128-1703_steady_c3v3_apply: data/processed/steady_c3v3_seed7_apply_ec2_run1.csv
+    20261102-1539_seasonal_c2_apply: data/processed/seasonal_c2_apply_ec2_run1_5min.csv  # 5-min only
+    20261110-1401_seasonal_c3_apply: data/processed/seasonal_c3full_apply_ec2_run1.csv
+    20261130-0459_seasonal_c3v3_apply: data/processed/seasonal_c3v3_seed7_apply_ec2_run1.csv
+  default_run: 20261117-0622_spiky_c3v3_apply   # spiky C3 v3, seed 7: the headline result
+  play_step_seconds: 0.6         # replay autoplay: wall-clock seconds per run minute
+  live_pc_poll_seconds: 5        # live: PC status refresh (get_provisioned_concurrency_config)
+  live_cloudwatch_poll_seconds: 60   # live: CloudWatch refresh (1-min metrics, ~3 min late)
+  live_window_minutes: 60        # live: how much CloudWatch history to show
+
 metrics:
   - p95_latency_ms
   - p99_latency_ms

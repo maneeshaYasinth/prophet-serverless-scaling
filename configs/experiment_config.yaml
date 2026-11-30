@@ -123,6 +123,16 @@ evaluation:
     pc_allocation_gb_s_usd: 4.1667e-6  # charged on allocated PC (controller log), minutes in pc_period
     pc_duration_gb_s_usd: 9.7222e-6    # on the share served by PC (CloudWatch ProvisionedConcurrencyInvocations)
 
+results_figures:
+  # src/evaluation/plot_results.py: thesis figures + table from results/analysis/RUN.json.
+  # One run per cell; every C3 cell is C3 v3. Spiky has a second seed (C1 and C3 v3 only)
+  out_dir: results/figures
+  cells:
+    steady:   {c1: 20261128-0723_steady_c1_traffic, c2: 20261128-1014_steady_c2_apply, c3: 20261128-1703_steady_c3v3_apply}
+    spiky:    {c1: 20261104-0439_spiky_c1_traffic, c2: 20261104-0848_spiky_c2_apply, c3: 20261117-0622_spiky_c3v3_apply}
+    spiky_seed9: {c1: 20261112-1122_spiky_c1_traffic, c3: 20261112-1408_spiky_c3v3_apply}
+    seasonal: {c1: 20261103-0647_seasonal_c1_traffic, c2: 20261102-1539_seasonal_c2_apply, c3: 20261130-0459_seasonal_c3v3_apply}
+
 demo:
   # src/demo/dashboard.py (streamlit run src/demo/dashboard.py). Replay needs a run's client log
   # (data/raw), decision log (results/controller, not for C1) and CloudWatch export (below);

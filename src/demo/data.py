@@ -172,7 +172,7 @@ def explain(row: pd.Series, run: Run, cfg: dict) -> list[str]:
     t = lambda m: (run.t0 + pd.Timedelta(minutes=m)).round("s").strftime("%H:%M")  # noqa: E731
     if row.status != "ok":
         reason = {"warming_up": f"warming up: Prophet needs {cfg['forecasting']['rolling']['training_window_minutes']} "
-                                f"complete minutes of CloudWatch data before the first forecast (has {int(row.n_train or 0)})",
+                                f"complete minutes of CloudWatch data before the first forecast (has {0 if pd.isna(row.n_train) else int(row.n_train)})",
                   "no_data": "no CloudWatch data yet (run just started)"}.get(row.status, row.status)
         return [f"**{t(row.m)} UTC (run minute {row.m:.0f})**: {reason}. PC stays at {int(row.configured)}."]
     fed = row.yhat_upper_max if run.field == "yhat_upper" else row.yhat_max

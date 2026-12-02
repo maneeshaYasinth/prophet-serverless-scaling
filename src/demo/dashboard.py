@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))  # repo root, for `
 import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
-from src.demo import data, figures  # noqa: E402
+from src.demo import data, envview, figures  # noqa: E402
 
 st.set_page_config(page_title="Proactive Lambda Scaling", page_icon="⚡", layout="wide")
 cfg = data.load_config()
@@ -100,6 +100,19 @@ with tab_replay:
                     if row.configured != row.prev_configured else None)
         k[3].metric("PC status", str(row.pc_status), f"{int(row.pc_allocated)} allocated", delta_color="off")
         k[4].metric("Decision", str(row.action).upper() if pd.notna(row.action) else "—")
+
+    # Environments view: the minute at the cursor as boxes (execution environments) with
+    # requests flying into them; side by side with the comparison run when one is chosen
+    if st.toggle("Show execution environments", value=True,
+                 help="Each box is one Lambda execution environment at this minute; dots are requests"):
+        views = [(run, "This run: " + data.label(run_id, m).split(" · ")[1])]
+        if compare is not None:
+            views.append((compare, "Same traffic: " + data.label(compare_id, compare.meta).split(" · ")[1]))
+        states = [data.environment_state(r, cursor) for r, _ in views]
+        h = max(envview.height(s, 560 if len(views) > 1 else 1200) for s in states)
+        for col, (r, title), s in zip(st.columns(len(views)), views, states):
+            with col:
+                st.iframe(envview.html(s, title), height=h)
 
     st.plotly_chart(figures.replay_figure(run, cursor, compare, reveal, cfg), width="stretch",
                     key="replay_fig")

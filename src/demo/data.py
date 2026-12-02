@@ -207,6 +207,48 @@ def explain(row: pd.Series, run: Run, cfg: dict) -> list[str]:
     return lines
 
 
+def environment_state(run: Run, minute: int) -> dict:
+    """
+    Execution environments in one run minute, for the environments view (envview.py).
+
+    PC side (decision log, latest decision at or before the minute): configured and
+    allocated PC; configured - allocated while IN_PROGRESS are environments still being
+    created. PC busy = ProvisionedConcurrentExecutions (CloudWatch peak), the rest idle.
+    On-demand side: peak concurrency - PC busy; of those, the on-demand inits the client
+    log saw this minute are new environments (cold starts). Request split = PC invocations
+    vs spillover (CloudWatch). Peaks within a minute, so this is a snapshot, not a census.
+    """
+    st = {"minute": minute, "requests": 0, "configured": 0, "allocated": 0, "pc_status": "none",
+          "creating": 0, "pc_busy": 0, "pc_idle": 0, "od_warm": 0, "od_new": 0, "pc_share": 0.0,
+          "felt": 0, "condition": run.meta["condition"]}
+    mrow = run.minutes[run.minutes.m == minute]
+    if len(mrow):
+        st.update(requests=int(mrow.requests.iloc[0]), felt=int(mrow.felt.iloc[0]),
+                  od_new=int(mrow.od_inits.iloc[0]))
+    if run.log is not None:
+        at = run.log[run.log.m.round() <= minute]
+        if len(at):
+            r = at.iloc[-1]
+            st.update(configured=int(r.configured), allocated=int(r.pc_allocated), pc_status=str(r.pc_status))
+            # pc_status is read before this decision's put, so a raise made now is creating too
+            if r.pc_status == "IN_PROGRESS" or r.action == "raise":
+                st["creating"] = max(int(r.configured) - int(r.pc_allocated), 0)
+    conc = 0
+    if run.cw is not None:
+        c = run.cw[np.floor(run.cw.m).astype(int) == minute]
+        if len(c):
+            c = c.iloc[0]
+            conc = int(c.concurrency)
+            pce = int(c.get("pce", 0) or 0) if "pce" in run.cw else 0
+            st["pc_busy"] = min(pce, st["allocated"]) if st["allocated"] else 0
+            pci, spill = (float(c.get("pci", 0) or 0), float(c.get("spill", 0) or 0)) if "pci" in run.cw else (0, 0)
+            st["pc_share"] = pci / (pci + spill) if pci + spill > 0 else 0.0
+    st["pc_idle"] = max(st["allocated"] - st["pc_busy"], 0)
+    od_total = max(conc - st["pc_busy"], st["od_new"])
+    st["od_warm"] = od_total - st["od_new"]
+    return st
+
+
 # --- Live (read-only AWS calls) ---------------------------------------------------
 
 def live_pc_status(cfg: dict) -> dict:

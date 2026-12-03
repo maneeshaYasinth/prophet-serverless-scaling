@@ -26,6 +26,8 @@ from src.demo import data, envview, figures  # noqa: E402
 
 st.set_page_config(page_title="Proactive Lambda Scaling", page_icon="⚡", layout="wide")
 cfg = data.load_config()
+# Charts follow the active theme (.streamlit/config.toml, --theme.base dark, or Settings menu)
+DARK = st.context.theme.type == "dark"
 
 
 @st.cache_data(show_spinner="Loading run (first time per run ~20 s: summarising the client log) ...")
@@ -112,9 +114,9 @@ with tab_replay:
         h = max(envview.height(s, 560 if len(views) > 1 else 1200) for s in states)
         for col, (r, title), s in zip(st.columns(len(views)), views, states):
             with col:
-                st.iframe(envview.html(s, title), height=h)
+                st.iframe(envview.html(s, title, DARK), height=h)
 
-    st.plotly_chart(figures.replay_figure(run, cursor, compare, reveal, cfg), width="stretch",
+    st.plotly_chart(figures.replay_figure(run, cursor, compare, reveal, cfg, DARK), width="stretch",
                     key="replay_fig")
 
     with st.container(border=True):
@@ -174,7 +176,7 @@ with tab_live:
             except Exception as e:
                 st.error(f"Could not read CloudWatch: {e}")
                 return
-            st.plotly_chart(figures.live_figure(cw), width="stretch")
+            st.plotly_chart(figures.live_figure(cw, DARK), width="stretch")
 
         pc_panel()
         cw_panel()

@@ -21,17 +21,25 @@ the numbers in the header are the measured ones.
 
 import json
 
-# Project palette (navy / amber / ice) plus signal colours, as in figures.py
+# Project palette (navy / amber / ice) plus signal colours, as in figures.py (THEMES there)
 NAVY, AMBER, ICE, RED, SLATE = "#1f3a5f", "#f2a900", "#8fc9e0", "#d64545", "#5b6b7f"
+THEMES = {
+    False: {"__NAVY__": NAVY, "__AMBER__": AMBER, "__ICE__": ICE, "__RED__": RED, "__SLATE__": SLATE,
+            "__BG__": "#fff", "__INK__": "#1f2933", "__MUTED__": "#52606d", "__GREEN__": "#2e9e5b",
+            "__DOT_PC__": "#b07a00"},
+    True: {"__NAVY__": "#7fb2e5", "__AMBER__": AMBER, "__ICE__": "#c4e6f3", "__RED__": "#ef6b6b",
+           "__SLATE__": "#a7b3c2", "__BG__": "#0e1117", "__INK__": "#e6eaef", "__MUTED__": "#a7b3c2",
+           "__GREEN__": "#4cc27e", "__DOT_PC__": "#ffd25c"},
+}
 
 _TEMPLATE = r"""
 <!doctype html><html><head><meta charset="utf-8"><style>
-  html,body{margin:0;background:#fff;font-family:"Source Sans Pro",system-ui,sans-serif;color:#1f2933}
+  html,body{margin:0;background:__BG__;font-family:"Source Sans Pro",system-ui,sans-serif;color:__INK__}
   .hd{display:flex;justify-content:space-between;align-items:baseline;padding:2px 4px 4px}
   .t{font-weight:700;font-size:16px;color:__NAVY__}
-  .s{font-size:13px;color:#52606d}
+  .s{font-size:13px;color:__MUTED__}
   canvas{display:block;width:100%}
-  .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#52606d;padding:4px}
+  .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:__MUTED__;padding:4px}
   .lg span{display:inline-flex;align-items:center;gap:5px}
   .sw{width:12px;height:12px;border-radius:2px;display:inline-block;box-sizing:border-box}
 </style></head><body>
@@ -118,7 +126,7 @@ function drawBox(b, now) {
   }
   if (b.hit > 0) {                                               // flash when a request lands
     cx.beginPath(); cx.roundRect(x - 2, y - 2, BOX + 4, BOX + 4, r + 1);
-    cx.strokeStyle = b.k === "new" ? C.red : "#2e9e5b"; cx.globalAlpha = b.hit; cx.stroke(); cx.globalAlpha = 1;
+    cx.strokeStyle = b.k === "new" ? C.red : "__GREEN__"; cx.globalAlpha = b.hit; cx.stroke(); cx.globalAlpha = 1;
   }
 }
 function frame(now) {
@@ -129,7 +137,7 @@ function frame(now) {
   cx.fillStyle = C.navy; cx.font = "600 13px system-ui"; cx.textAlign = "center";
   cx.beginPath(); cx.arc(src.x, src.y - 14, 9, 0, 7); cx.fill();
   cx.beginPath(); cx.roundRect(src.x - 15, src.y - 2, 30, 18, 8); cx.fill();
-  cx.fillStyle = "#52606d"; cx.font = "12px system-ui";
+  cx.fillStyle = "__MUTED__"; cx.font = "12px system-ui";
   cx.fillText("users", src.x, src.y + 32);
   cx.fillText(`${fmt(Math.round(S.requests / 60))} req/s`, src.x, src.y + 47);
   cx.textAlign = "left";
@@ -144,7 +152,7 @@ function frame(now) {
     const x = src.x + 22 + (tx - src.x - 22) * e, y = d.y0 + (ty - d.y0) * e;
     const waiting = f >= 1 && d.wait > 0;
     cx.beginPath(); cx.arc(x, y, waiting ? 4 : 3, 0, 7);
-    cx.fillStyle = d.b.k === "new" ? C.red : (d.b.k === "busy" ? "#b07a00" : C.ice);
+    cx.fillStyle = d.b.k === "new" ? C.red : (d.b.k === "busy" ? "__DOT_PC__" : C.ice);
     cx.fill();
     return true;
   });
@@ -166,9 +174,8 @@ def height(state: dict, width_px: int = 620) -> int:
     return 22 + rows(pc) * 19 + 30 + rows(od) * 19 + 6 + 30 + 46
 
 
-def html(state: dict, title: str) -> str:
+def html(state: dict, title: str, dark: bool = False) -> str:
     out = _TEMPLATE
-    for k, v in {"__NAVY__": NAVY, "__AMBER__": AMBER, "__ICE__": ICE, "__RED__": RED, "__SLATE__": SLATE,
-                 "__TITLE__": title, "__STATE__": json.dumps(state)}.items():
+    for k, v in {**THEMES[dark], "__TITLE__": title, "__STATE__": json.dumps(state)}.items():
         out = out.replace(k, v)
     return out

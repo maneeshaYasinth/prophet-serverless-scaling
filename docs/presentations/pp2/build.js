@@ -115,9 +115,31 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     if (i < 2) arrow(s, x + 3.7, 2.85, x + 4.1, 2.85, SLATE);
   });
   T(s, [
-    { text: "Cold starts push up tail latency (P95 / P99) for the users who hit them.", options: { bullet: true, breakLine: true } },
-    { text: "The managed fix, Provisioned Concurrency, keeps environments warm, but it must be set in advance and AWS only adjusts it reactively.", options: { bullet: true } },
+    { text: "The unlucky users wait seconds instead of milliseconds. This shows up in tail latency: how slow the slowest 5% (P95) or 1% (P99) of requests are.", options: { bullet: true, breakLine: true } },
+    { text: "AWS's fix, Provisioned Concurrency, keeps copies ready in advance, but someone has to decide how many, and when.", options: { bullet: true } },
   ], { x: M, y: 4.6, w: W - 2 * M, h: 1.8, fontSize: 20, paraSpaceAfter: 10 });
+}
+
+// ---------------------------------------------------------------- 2b The idea (analogy)
+{
+  const s = slide("Introduction", "The idea in one picture: staff up before the rush",
+    "Use the cafe analogy for a non-technical panel. Reactive scaling is calling in extra staff once the queue is already out the door: the first customers wait. Proactive scaling looks at past days, predicts the lunch rush, and has staff ready at 11:55. In this project the customers are requests, the staff are Lambda execution environments, and the prediction comes from Prophet.");
+  const cols = [
+    ["Reactive (AWS today)", "Queue forms → extra staff called in → first customers wait", ICE_L, "cold",
+     "Lambda: requests arrive → new environments start → first requests wait ~3 s (cold start)"],
+    ["Proactive (this project)", "Predict the lunch rush → staff ready before it starts → nobody waits", AMBER_L, "busy",
+     "Lambda: Prophet forecasts traffic → environments created in advance → no cold start"],
+  ];
+  cols.forEach(([h, cafe, fill, k, lam], i) => {
+    const x = M + i * 6.2;
+    card(s, x, 1.5, 5.9, 4.9, fill);
+    T(s, h, { x: x + 0.35, y: 1.75, w: 5.2, h: 0.55, fontSize: 24, bold: true, color: NAVY });
+    for (let j = 0; j < 6; j++) env(s, x + 0.35 + j * 0.5, 2.55, k === "cold" ? (j < 3 ? "warm" : "cold") : "busy", 0.36);
+    T(s, "In a café", { x: x + 0.35, y: 3.2, w: 5.2, h: 0.4, fontSize: 16, bold: true, color: SLATE });
+    T(s, cafe, { x: x + 0.35, y: 3.6, w: 5.2, h: 1.0, fontSize: 19, color: INK });
+    T(s, "On AWS Lambda", { x: x + 0.35, y: 4.65, w: 5.2, h: 0.4, fontSize: 16, bold: true, color: SLATE });
+    T(s, lam, { x: x + 0.35, y: 5.05, w: 5.2, h: 1.2, fontSize: 17, color: INK });
+  });
 }
 
 // ---------------------------------------------------------------- 3 Background
@@ -126,9 +148,9 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     "Keep this quick. The key link: Provisioned Concurrency takes about 84 s to become ready and costs money while allocated, so it has to be set before the demand arrives. That is a forecasting problem.");
   const cards = [
     ["Execution environment", "One running copy of the function. Serves one request at a time; 100 requests at once need 100 environments.", "warm"],
-    ["Cold start", "A new environment initialises before it can serve. sandbox-lambda simulates a 3 s init.", "cold"],
-    ["Provisioned Concurrency (PC)", "Environments created in advance and kept initialised. Ready ~84 s after the request (measured); billed while allocated.", "busy"],
-    ["Prophet [7]", "Additive time-series model: trend + seasonality. Gives a point forecast yhat and an uncertainty band up to yhat_upper.", null],
+    ["Cold start", "A brand-new environment must start up before it can serve: the first request waits (~3 s in this test function).", "cold"],
+    ["Provisioned Concurrency (PC)", "Environments created in advance and kept ready. Takes ~84 s to set up (measured), and costs money while it exists.", "busy"],
+    ["Prophet [7]", "A forecasting tool from Meta: learns the trend and repeating patterns in past traffic. Gives a best guess and a likely highest value.", null],
   ];
   cards.forEach(([h, b, k], i) => {
     const x = M + (i % 2) * 6.2, y = 1.5 + Math.floor(i / 2) * 2.65;
@@ -326,14 +348,14 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 
 // ---------------------------------------------------------------- 11 Controller loop
 {
-  const s = slide("Methodology", "Every minute: forecast → environments → PC",
-    "This answers the supervisor's two questions. Windowing: Prophet is refitted every minute on the newest 60 complete minutes; it never sees data newer than now minus three minutes, so nothing from the future leaks in. Thresholds: forecast requests per second are converted to environments with a linear fit of measured concurrency against request rate from warm-up runs, multiplied by a margin that covers 95% of observed minutes. Spiky traffic uses its own fit.");
+  const s = slide("Methodology", "Every minute: predict, then get ready",
+    "This answers the supervisor's two questions. Formula if asked: PC = ceil((a + b x req/s) x h), a and b from a linear fit of measured concurrency against request rate (R squared 0.86), h = 1.26 covering 95% of observed minutes (spiky: own fit, h = 1.44). Windowing: Prophet is refitted every minute on the newest 60 complete minutes; it never sees data newer than now minus three minutes, so nothing from the future leaks in. Thresholds: forecast requests per second are converted to environments with a linear fit of measured concurrency against request rate from warm-up runs, multiplied by a margin that covers 95% of observed minutes. Spiky traffic uses its own fit.");
   const steps = [
-    ["Read", "CloudWatch up to now − 3 min"],
-    ["Refit", "Prophet on the newest 60 min"],
-    ["Forecast", "the minutes this decision covers (now + 2 min →)"],
-    ["Convert", "req/s → environments (capacity model)"],
-    ["Set PC", "raise only once the last raise is READY"],
+    ["Read", "the latest traffic numbers from AWS"],
+    ["Learn", "retrain Prophet on the last 60 minutes"],
+    ["Predict", "traffic 6–9 minutes ahead"],
+    ["Convert", "requests → number of environments"],
+    ["Set PC", "ask AWS to have them ready"],
   ];
   steps.forEach(([h, b], i) => {
     const x = M + i * 2.46;
@@ -344,30 +366,30 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     if (i < 4) arrow(s, x + 2.24, 2.6, x + 2.46, 2.6, SLATE);
   });
   card(s, M, 4.05, 5.9, 2.65, WHITE, { line: "D5DCE3" });
-  T(s, "How data enters Prophet", { x: M + 0.3, y: 4.2, w: 5.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
+  T(s, "What Prophet sees", { x: M + 0.3, y: 4.2, w: 5.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
   T(s, [
-    { text: "Sliding 60-min window, refitted every minute", options: { bullet: true, breakLine: true } },
-    { text: "Newest data is 3 min old (CloudWatch delay), so the forecast starts 3 min back", options: { bullet: true, breakLine: true } },
-    { text: "No future data: Layer 1's regressor is lagged ≥ the forecast horizon (9 min)", options: { bullet: true } },
+    { text: "Learns from the last 60 minutes only, retrained every minute", options: { bullet: true, breakLine: true } },
+    { text: "Looks 6–9 min ahead: AWS reports traffic ~3 min late, and new capacity takes ~2 min", options: { bullet: true, breakLine: true } },
+    { text: "Never uses data from the future (checked in code)", options: { bullet: true } },
   ], { x: M + 0.3, y: 4.7, w: 5.35, h: 1.9, fontSize: 16, paraSpaceAfter: 6 });
   card(s, 6.83, 4.05, 5.9, 2.65, WHITE, { line: "D5DCE3" });
-  T(s, "How a forecast becomes a PC number", { x: 7.13, y: 4.2, w: 5.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
-  T(s, "PC = ⌈ (a + b × req/s) × h ⌉", { x: 7.13, y: 4.72, w: 5.3, h: 0.55, fontSize: 24, bold: true, color: AMBER_D });
+  T(s, "From forecast to environments", { x: 7.13, y: 4.2, w: 5.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
   T(s, [
-    { text: "a, b: linear fit of measured concurrency vs request rate on warm-up runs (R² = 0.86)", options: { bullet: true, breakLine: true } },
-    { text: "h = 1.26: margin covering 95% of observed minutes (spiky: own fit, h = 1.44)", options: { bullet: true } },
-  ], { x: 7.13, y: 5.35, w: 5.35, h: 1.3, fontSize: 15, paraSpaceAfter: 6 });
+    { text: "Measured in earlier runs how many environments each level of traffic needs", options: { bullet: true, breakLine: true } },
+    { text: "Plus a safety margin that covered 95% of the minutes measured", options: { bullet: true, breakLine: true } },
+    { text: "Spiky traffic gets its own, larger margin", options: { bullet: true } },
+  ], { x: 7.13, y: 4.7, w: 5.35, h: 1.9, fontSize: 16, paraSpaceAfter: 6 });
 }
 
 // ---------------------------------------------------------------- 12 Layers
 {
-  const s = slide("Methodology", "C3: four enhancement layers on top of Prophet",
-    "Each layer and why it exists. Layer 2 is the one that matters in the results. Layer 3 detects spikes correctly but too late: about six minutes after a burst begins (1 min decision + 3 min CloudWatch delay + 2 min PC ready), while spikes last 1 to 2 minutes. Layer 4's first version made things worse, so version 2 restarts only on upward drift.");
+  const s = slide("Methodology", "C3: four improvements on top of plain Prophet",
+    "Each layer and why it exists. Technical names if asked: L1 = CloudWatch concurrency as an exogenous regressor, lagged 9 min; L2 = scale to yhat_upper; L3 = z-score of forecast residuals above 2 sigma; L4 = adaptive training window, restarted on upward drift. Layer 2 is the one that matters in the results. Layer 3 detects spikes correctly but too late: about six minutes after a burst begins (1 min decision + 3 min CloudWatch delay + 2 min PC ready), while spikes last 1 to 2 minutes. Layer 4's first version made things worse, so version 2 restarts only on upward drift.");
   const L = [
-    ["L1", "CloudWatch regressor", "Concurrency fed to Prophet, lagged 9 min so no future data is needed", "Small effect"],
-    ["L2", "Scale to yhat_upper", "Provision for the top of the uncertainty band, not the point forecast", "Main gain"],
-    ["L3", "Z-score override", "Residual > 2σ → emergency raise, overriding the forecast", "Fires ~6 min late"],
-    ["L4", "Adaptive window", "Forecast biased upward for most of 10 min → restart the training window", "v2 fixed v1"],
+    ["L1", "Extra clue: current load", "Also gives Prophet the number of busy environments, not just request counts", "Small effect"],
+    ["L2", "Plan for the high end", "Prepare for the likely highest traffic, not the average guess", "Main gain"],
+    ["L3", "Alarm on surprises", "If traffic is far from the forecast, raise capacity immediately", "Too late for short spikes"],
+    ["L4", "Forget outdated data", "When traffic changes for good, drop the older minutes and relearn", "Helps after changes"],
   ];
   L.forEach(([k, h, b, r], i) => {
     const x = M + (i % 2) * 6.2, y = 1.5 + Math.floor(i / 2) * 2.65;
@@ -382,11 +404,26 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   });
 }
 
+// ---------------------------------------------------------------- 12b Why Prophet
+{
+  const s = slide("Methodology", "Why Prophet? Compared with a simpler model",
+    "Supervisor question: with only 60 minutes of history, would a simpler statistical model do? I tested auto-ARIMA on exactly the same data and windows, choosing its settings automatically in every window. Error is measured 6 to 9 minutes ahead, because that is how far ahead each decision has to look. Steady: about equal. Spiky: both miss the spikes, about 53 percent error each; that is why the anomaly alarm (Layer 3) exists. Seasonal: ARIMA's error is almost three times Prophet's, because a short-memory model drifts back to the average and cannot see the next rise coming, while Prophet's repeating-pattern part carries the cycle forward. Also beaten: seasonal naive (copy the value one cycle ago), 29 percent more error than Prophet. Limitation: one run per pattern; seasonal ARIMA not tested because 60 minutes holds only two cycles.");
+  s.addImage({ path: path.join(__dirname, "chart_forecasters.png"), x: M, y: 1.45, w: 7.4, h: 4.9 });
+  T(s, "Same data and same 60-minute windows for both models. Lower is better.", { x: M, y: 6.4, w: 7.4, h: 0.4, fontSize: 12, color: MUTED });
+  card(s, 8.4, 1.5, 4.33, 2.2, AMBER_L);
+  T(s, "3× less error", { x: 8.7, y: 1.6, w: 3.9, h: 0.9, fontSize: 40, bold: true, color: NAVY });
+  T(s, "than ARIMA on repeating (seasonal) traffic: 9% vs 26%", { x: 8.7, y: 2.55, w: 3.8, h: 1.0, fontSize: 17, color: INK });
+  card(s, 8.4, 3.95, 4.33, 2.4, ICE_L);
+  T(s, "Why", { x: 8.7, y: 4.1, w: 3.8, h: 0.4, fontSize: 19, bold: true, color: NAVY });
+  T(s, "ARIMA only remembers the last few minutes, so it cannot see the next rise coming. Prophet learns the repeating pattern.",
+    { x: 8.7, y: 4.55, w: 3.8, h: 1.75, fontSize: 16, color: INK });
+}
+
 // ---------------------------------------------------------------- 13 Research data
 {
   const tr = JSON.parse(fs.readFileSync(path.join(__dirname, "traffic.json")));
   const s = slide("Methodology", "Research data: self-generated, live traffic",
-    "There is no public dataset for this problem, so all data is generated: Locust on EC2 drives the function and CloudWatch records it. The chart shows the three traffic patterns as measured in the C1 runs. The first 63 minutes are a warm-up with no PC in any condition: Prophet needs 60 minutes of data, and it gives a within-run control.");
+    "There is no public dataset for this problem, so all data is generated: Locust on EC2 drives the function and CloudWatch records it. The chart shows the three traffic patterns as measured in the C1 runs. Why three patterns: [9] (Shahrad et al., Azure Functions trace) reports roughly constant, bursty and periodic invocation patterns; confirm this after reading the paper. Every pattern also has 10 percent noise and 20 percent drift. The first 63 minutes are a warm-up with no PC in any condition: Prophet needs 60 minutes of data, and it gives a within-run control.");
   s.addImage({ path: path.join(__dirname, "chart_traffic.png"), x: M, y: 1.45, w: 7.7, h: 4.9 });
   T(s, "Measured request rate in the C1 runs (CloudWatch, per minute). Minutes 0–63: warm-up, no PC in any condition.",
     { x: M, y: 6.4, w: 7.7, h: 0.5, fontSize: 12, color: MUTED });
@@ -394,7 +431,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     ["155 min", "per run; controller in charge minutes 65–155"],
     ["1.2–1.9 M", "requests per run in the controller period"],
     ["Seed 7", "identical traffic in C1, C2, C3 (spiky also seed 9)"],
-    ["+10% / +20%", "noise and drift added to every pattern"],
+    ["3 patterns", "steady, bursty and daily-cycle shapes seen in real serverless traffic [9]"],
   ];
   facts.forEach(([b, t], i) => {
     const y = 1.5 + i * 1.22;
@@ -437,8 +474,8 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     ["Identical traffic", "Seeded load profiles: C1, C2 and C3 see the same requests"],
     ["Within-run control", "Minutes 0–63 have no PC in any condition; differences there are session noise"],
     ["Replay before live", "Each layer replayed offline on recorded data; live results matched the replay"],
-    ["No data leakage", "CloudWatch delay and regressor lag ≥ forecast horizon, enforced in code"],
-    ["Honest metric", "Felt cold start = response > 1 s; the cold_start flag also counts PC inits"],
+    ["No peeking at the future", "The model only ever trains on data that existed at decision time; checked in code"],
+    ["Honest metric", "A cold start is counted when the user actually waited: any response slower than 1 s"],
   ];
   v.forEach(([h, b], i) => {
     const x = M + (i % 2) * 6.2, y = 1.5 + Math.floor(i / 2) * 1.75;
@@ -452,10 +489,10 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 
 // ---------------------------------------------------------------- 16 Results: cold starts
 {
-  const s = slide("Experiments and results", "C3 roughly halves felt cold starts on spiky traffic",
+  const s = slide("Experiments and results", "When traffic spikes, C3 roughly halves cold starts",
     "Spiky seed 7: C1 386, C2 406, C3 206, all over minutes 65 to 155. C2 is no better than reactive: the point forecast smooths over short spikes. A repeat reactive run on seed 7 had 304, so against that run the cut is 32 percent; both reactive runs are reported. On a second seed C3 cut 119 to 53. Excluding the handover spike at minute 65, which no condition could cover, seed 7 goes 310 to 129. Steady and seasonal had almost nothing to fix.");
   s.addImage({ path: path.join(__dirname, "chart_cold.png"), x: M, y: 1.45, w: 6.6, h: 4.9 });
-  const st = [["−47%", "spiky, seed 7 (386 → 206)\nRepeat C1 run (304): −32%"], ["−55%", "spiky, seed 9 (119 → 53)"]];
+  const st = [["−47%", "cold starts, spiky traffic\n(386 → 206)"], ["−55%", "on a second, different\nspiky traffic run (119 → 53)"]];
   st.forEach(([b, t], i) => {
     const y = 1.5 + i * 1.75;
     card(s, 7.6, y, 5.13, 1.55, AMBER_L);
@@ -463,19 +500,19 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     T(s, t, { x: 10.1, y: y + 0.1, w: 2.5, h: 1.3, fontSize: 17, color: INK, valign: "middle" });
   });
   card(s, 7.6, 5.0, 5.13, 1.35, ICE_L);
-  T(s, "Steady and seasonal: ≤ 8 felt cold starts in every condition, so little to improve.",
+  T(s, "Steady and repeating traffic: almost no cold starts with any method, so nothing to improve.",
     { x: 7.9, y: 5.0, w: 4.6, h: 1.35, fontSize: 17, color: INK, valign: "middle" });
 }
 
 // ---------------------------------------------------------------- 17 Results: 3x3 table
 {
-  const s = slide("Experiments and results", "Full 3 × 3: the gain is spiky-only, and costs +75%",
+  const s = slide("Experiments and results", "All 9 scenarios: it helps only with spikes, and costs more",
     "Felt cold starts and cost per million requests over minutes 65 to 155, at ap-south-1 list prices. On steady and seasonal traffic, proactive PC adds 16 to 20 percent cost and does not reduce felt cold starts.");
   const hdr = (t) => ({ text: t, options: { bold: true, color: WHITE, fill: { color: NAVY }, align: "center" } });
   const c = (t, o = {}) => ({ text: t, options: { align: "center", ...o } });
   const hi = { bold: true, color: NAVY, fill: { color: AMBER_L } };
   s.addTable([
-    [hdr(""), hdr("Felt cold starts: C1"), hdr("C2"), hdr("C3"), hdr("Cost vs C1: C2"), hdr("C3")],
+    [hdr(""), hdr("Cold starts: C1"), hdr("C2"), hdr("C3"), hdr("Cost vs C1: C2"), hdr("C3")],
     [{ text: "Steady", options: { bold: true } }, c("1"), c("0"), c("0"), c("+17%"), c("+20%")],
     [{ text: "Spiky (seed 7)", options: { bold: true } }, c("386"), c("406"), c("206", hi), c("+27%"), c("+75%", hi)],
     [{ text: "Spiky (seed 9)", options: { bold: true } }, c("119"), c("—"), c("53", hi), c("—"), c("+75%", hi)],
@@ -484,17 +521,17 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
        border: { type: "solid", color: "D5DCE3", pt: 1 }, rowH: 0.75, valign: "middle", margin: 0.1 });
   T(s, "Minutes 65–155 (controller in charge). Cost per request at ap-south-1 list prices, 128 MB, x86. C1 ≈ $0.21 per million requests.",
     { x: M, y: 5.5, w: W - 2 * M, h: 0.4, fontSize: 14, color: MUTED });
-  T(s, "Proactive PC only pays off where bursts arrive after quiet gaps.", { x: M, y: 6.0, w: W - 2 * M, h: 0.5, fontSize: 20, bold: true, color: NAVY });
+  T(s, "Preparing in advance pays off only when traffic jumps suddenly.", { x: M, y: 6.0, w: W - 2 * M, h: 0.5, fontSize: 20, bold: true, color: NAVY });
 }
 
 // ---------------------------------------------------------------- 18 Results: latency
 {
-  const s = slide("Experiments and results", "Tail latency: P95 / P99 unchanged, far tail cut at spike onsets",
+  const s = slide("Experiments and results", "Most requests were already fast; C3 fixes the worst moments",
     "Over the whole controller period, felt cold starts are about 0.02 percent of requests: 386 of 1.84 million. P99 is set by the slowest one percent, about 18,000 requests, so even removing every cold start could not move P95 or P99. Cold starts concentrate in the first seconds of each spike. There, on seed 7, P99.9 fell from 3.2 seconds with reactive scaling to 0.7 seconds with C3. On seed 9 the reactive run had fewer onset cold starts, so P99.9 was already 614 ms and the gain is small. This onset window is a secondary analysis, chosen after the main results, with the same 30-second window for every condition. On seed 7, P95 inside spikes first looked higher with PC. A repeat reactive run with no PC gave 104 ms inside spikes, the same as C3, so that was session-to-session noise, not PC. The onset result repeated: 3.1 seconds again for reactive.");
   s.addImage({ path: path.join(__dirname, "chart_onset.png"), x: M, y: 1.45, w: 7.2, h: 4.9 });
   const pts = [
-    ["0.02%", "of requests are felt cold starts: too few to move P95 / P99"],
-    ["−77%", "P99.9 at spike onsets, seed 7 (3.2 s → 0.7 s); seed 9: −8%"],
+    ["0.02%", "of requests hit a cold start: too few to change P95 / P99"],
+    ["3.2 s → 0.7 s", "slowest requests (P99.9) in the first 30 s of a spike"],
   ];
   pts.forEach(([b, t], i) => {
     const y = 1.5 + i * 2.0;
@@ -502,33 +539,33 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     T(s, b, { x: 8.5, y: y + 0.15, w: 4.0, h: 0.7, fontSize: 36, bold: true, color: NAVY });
     T(s, t, { x: 8.5, y: y + 0.9, w: 4.0, h: 0.85, fontSize: 16, color: INK });
   });
-  T(s, "Secondary analysis: the same 30 s window for every condition.", { x: 8.2, y: 5.6, w: 4.53, h: 0.7, fontSize: 15, italic: true, color: NAVY });
+  T(s, "Second traffic run: smaller gain (−8%). Same 30 s window for every method.", { x: 8.2, y: 5.6, w: 4.53, h: 0.7, fontSize: 15, italic: true, color: NAVY });
 }
 
 // ---------------------------------------------------------------- 19 Results: ablation
 {
-  const s = slide("Experiments and results", "Scaling to yhat_upper does most of the work",
+  const s = slide("Experiments and results", "One idea does most of the work: plan for the high end",
     "Ablation on spiky seed 7, excluding the handover spike. Layer 2 alone takes felt cold starts from 310 to 144. Adding Layer 3, then Layers 1 and 4, changes little: 142 and 129 are within session-to-session noise.");
   s.addImage({ path: path.join(__dirname, "chart_ablation.png"), x: M, y: 1.45, w: 7.6, h: 4.9 });
   card(s, 8.6, 1.5, 4.13, 2.2, AMBER_L);
   T(s, "−54%", { x: 8.9, y: 1.6, w: 3.6, h: 0.9, fontSize: 48, bold: true, color: NAVY });
-  T(s, "from Layer 2 alone (310 → 144)", { x: 8.9, y: 2.55, w: 3.6, h: 0.9, fontSize: 17, color: INK });
+  T(s, "cold starts from Layer 2 alone (310 → 144)", { x: 8.9, y: 2.55, w: 3.6, h: 0.9, fontSize: 17, color: INK });
   card(s, 8.6, 3.95, 4.13, 2.4, ICE_L);
   T(s, "Why", { x: 8.9, y: 4.1, w: 3.6, h: 0.4, fontSize: 19, bold: true, color: NAVY });
-  T(s, "Prophet's band is wide on spiky data, so yhat_upper keeps PC near the spike peak. Layer 3 reacts ~6 min late; spikes last 1–2 min.",
+  T(s, "With spikes in the history, Prophet's likely-highest value sits near spike level, so capacity is ready in time. The alarm (L3) reacts ~6 min late; spikes last 1–2 min.",
     { x: 8.9, y: 4.55, w: 3.6, h: 1.75, fontSize: 16, color: INK });
 }
 
 // ---------------------------------------------------------------- 20 Demonstration
 {
   const s = slide("Demonstration", "Demonstration",
-    "Switch to the dashboard. 1: replay the spiky C3 run, compared with C1. Show the warm-up, the handover at minute 65, a spike at minute 82 and the idle PC between spikes at minute 71. Read one decision explanation aloud. 2: the environments view, C3 against C1 at the same minute. 3: live tab, set PC to 5 and watch IN_PROGRESS change to READY in about 84 s, then reset PC to 0. Backup: the screen recording.");
+    "Switch to the dashboard. 1: replay the spiky C3 run, compared with C1. Show the warm-up, the handover at minute 65, a spike at minute 82 and the idle PC between spikes at minute 71. Read one decision explanation aloud. 2: the environments view, C3 against C1 at the same minute. 3: live tab. Start SEED=27 loadgen/run_experiment.sh spiky c3v3 apply 90 about 70 minutes before the slot (plus the autostop). The controller takes over at minute 64; spikes at minutes 72, 74, 80 and 84. Show the badge go IN_PROGRESS to READY, and PC in use following concurrency through a spike. The dashboard only reads AWS. Backup: replay of the 3 Dec rehearsal and the screen recording.");
   s.addImage({ path: path.join(__dirname, "env_c3.png"), x: M, y: 1.45, w: 6.2, h: 6.2 * 500 / 1240 });
   s.addImage({ path: path.join(__dirname, "env_c1.png"), x: M, y: 4.15, w: 6.2, h: 6.2 * 500 / 1240 });
   const d = [
     ["Replay a real run", "Spiky C3 vs C1, minute by minute: traffic vs forecast, PC decisions and the reason for each"],
     ["Environments view", "Same minute, both strategies: warm PC (amber), new environments = cold starts (red)"],
-    ["Live on AWS", "Raise PC on sandbox-lambda, watch IN_PROGRESS → READY (~84 s), reset to 0"],
+    ["Live on AWS", "A real run in progress: watch the controller get capacity ready before a spike arrives"],
   ];
   d.forEach(([h, b], i) => {
     const y = 1.5 + i * 1.75;
@@ -545,10 +582,10 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   const s = slide("Discussion and conclusion", "Discussion: what the results mean",
     "Four points. Keep each to one or two sentences when speaking.");
   const p = [
-    ["Proactive scaling pays off only for sudden bursts", "Lambda's own scaling keeps steady and seasonal traffic warm. Gains came at spikes after 15–31 min gaps."],
-    ["A point forecast is not enough", "yhat smooths over short spikes, so C2 never provisioned enough for them."],
-    ["Cold starts live in the far tail", "0.02% of requests: they set P99.9 at spike onsets, not P95 / P99. That is where C3 helps."],
-    ["Platform timing sets the limit", "Metrics 3 min late + PC ready in ~2 min: bursts shorter than that cannot be reacted to, only anticipated."],
+    ["Preparing early pays off only for sudden bursts", "Lambda already copes with smooth traffic. The gains came when spikes followed quiet gaps."],
+    ["The average guess is not enough", "Plain Prophet (C2) averages over short spikes, so it never prepared enough for them."],
+    ["Cold starts are rare but painful", "Only 0.02% of requests, all at the start of spikes. That is exactly where C3 helps."],
+    ["You cannot react fast enough, only predict", "AWS reports traffic 3 min late and capacity takes ~2 min, longer than a spike lasts."],
   ];
   p.forEach(([h, b], i) => {
     const x = M + (i % 2) * 6.2, y = 1.5 + Math.floor(i / 2) * 2.65;
@@ -565,9 +602,9 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     "Answer the research question directly: yes for spiky traffic, with a cost; no for steady and seasonal. Tail latency: P95 and P99 unchanged, but the far tail at spike onsets fell sharply on seed 7. Then limitations and what comes next.");
   T(s, "Answer to the research question", { x: M, y: 1.45, w: 6, h: 0.45, fontSize: 20, bold: true, color: NAVY });
   const a = [
-    ["Spiky", "Yes: −32 to −55% felt cold starts, at +75% cost", AMBER_L],
-    ["Steady / seasonal", "No: nothing to fix; +16 to 20% cost", ICE_L],
-    ["Tail latency", "P95 / P99 unchanged; P99.9 at spike onsets −77% (seed 7)", ICE_L],
+    ["Spiky", "Yes: 32–55% fewer cold starts, at 75% more cost", AMBER_L],
+    ["Steady / repeating", "No: nothing to fix, and 16–20% more cost", ICE_L],
+    ["Slowest requests", "Typical latency unchanged; worst delays at spike starts 3.2 s → 0.7 s", ICE_L],
   ];
   a.forEach(([h, b, f], i) => {
     const y = 2.0 + i * 1.3;
@@ -604,9 +641,10 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     "[6] Joshi et al., [complete from bibliography].",
     "[7] S. J. Taylor and B. Letham, “Forecasting at scale,” The American Statistician, vol. 72, no. 1, pp. 37–45, 2018.",
     "[8] Rossi et al., [complete from bibliography].",
+    "[9] M. Shahrad et al., “Serverless in the wild: Characterizing and optimizing the serverless workload at a large cloud provider,” USENIX ATC, 2020. [confirm after reading]",
   ];
   T(s, refs.map((r, i) => ({ text: r, options: { breakLine: i < refs.length - 1 } })),
-    { x: M, y: 1.5, w: W - 2 * M, h: 5.2, fontSize: 16, paraSpaceAfter: 9 });
+    { x: M, y: 1.5, w: W - 2 * M, h: 5.3, fontSize: 15, paraSpaceAfter: 7 });
 }
 
 // ---------------------------------------------------------------- 24 Thanks

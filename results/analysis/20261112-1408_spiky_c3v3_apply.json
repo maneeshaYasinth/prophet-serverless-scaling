@@ -223,7 +223,7 @@
   ],
   "pc_served_share_pc_period": 0.986,
   "spilled_pc_period": 25973,
-  "pc_allocation_usd": 0.291,
-  "cost_per_request_usd": 3.017e-07,
-  "cost_per_request_pc_period_usd": 3.629e-07
+  "pc_allocation_usd": 0.314,
+  "cost_per_request_usd": 3.093e-07,
+  "cost_per_request_pc_period_usd": 3.758e-07
 }

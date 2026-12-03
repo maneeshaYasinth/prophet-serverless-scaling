@@ -2106,3 +2106,27 @@ resolved; details are in the run entries named.
   - Layer 4 v2 made no restart where v1 made one, as intended (v2 restarts only on
     upward drift outside Layer 3's flagged minutes).
 - 3x3 status: complete, all C3 cells C3 v3, `SEED=7` (spiky also `SEED=9` for C1, C3 v3).
+
+### Analysis: 2026-12-03-1 (ap-south-1 prices, no AWS run)
+- What: replaced the us-east-1 list prices in `evaluation.pricing` with ap-south-1 (Mumbai)
+  list prices for x86_64 (`sandbox-lambda` sets no architecture), read from the AWS Pricing
+  API (`get_products`, ServiceCode AWSLambda, regionCode ap-south-1; usage types `APS3-*`).
+  | Price | us-east-1 (used until now) | ap-south-1 |
+  |---|---|---|
+  | Request | $2.0e-7 | $2.0e-7 |
+  | On-demand duration, GB-s (first tier) | $1.66667e-5 | $1.66667e-5 |
+  | PC allocation, GB-s | $4.1667e-6 | $4.4985e-6 (+8.0%) |
+  | PC duration, GB-s | $9.7222e-6 | $1.04966e-5 (+8.0%) |
+- Re-ran `run_analysis.py` on all 16 live runs (same command and CloudWatch exports as
+  2026-11-30) and `plot_results.py`. Only cost fields changed (`pc_allocation_usd`,
+  `cost_per_request_usd`, `cost_per_request_pc_period_usd`); C1 costs unchanged (no PC).
+- Cost per request, PC period (minutes 65-155), premium over C1, us-east-1 → ap-south-1:
+  | Pattern | C1 | C2 | C3 v3 |
+  |---|---|---|---|
+  | Steady | $2.12e-7 | +15% → **+17%** ($2.47e-7) | +18% → **+20%** ($2.53e-7) |
+  | Spiky seed 7 | $2.16e-7 | +24% → **+27%** ($2.74e-7) | +69% → **+75%** ($3.77e-7) |
+  | Spiky seed 9 | $2.14e-7 | — | +69% → **+75%** ($3.76e-7) |
+  | Seasonal | $2.14e-7 | +15% → **+16%** ($2.49e-7) | +17% → **+19%** ($2.55e-7) |
+- Conclusions unchanged: the ranking of conditions and the felt cold start / latency
+  results do not depend on price; the PC premium grows ~2-6 points. All costs reported from
+  now on are ap-south-1 list prices (no free tier, no Savings Plans).

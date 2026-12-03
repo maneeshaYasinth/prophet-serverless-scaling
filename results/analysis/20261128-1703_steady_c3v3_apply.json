@@ -43,7 +43,7 @@
   "window_restarts": [],
   "pc_served_share_pc_period": 0.829,
   "spilled_pc_period": 211602,
-  "pc_allocation_usd": 0.053,
-  "cost_per_request_usd": 2.338e-07,
-  "cost_per_request_pc_period_usd": 2.494e-07
+  "pc_allocation_usd": 0.058,
+  "cost_per_request_usd": 2.361e-07,
+  "cost_per_request_pc_period_usd": 2.532e-07
 }

@@ -116,12 +116,14 @@ evaluation:
   # Reported alongside pc_period, never instead of it: the same period without minutes 65-67 and without
   # any spike that started before minute 67 (with its spike_window_s). Applied identically to C1, C2, C3
   handover_end_minute: 67
-  pricing:                     # us-east-1 list prices, used for every run so far (ap-south-1 to confirm)
+  pricing:                     # ap-south-1 (Mumbai) list prices, x86_64, from the AWS Pricing API on
+                               # 2026-12-03 (usage types APS3-*). Before that, us-east-1 prices were used:
+                               # same request and on-demand prices, PC prices ~8% lower (4.1667e-6, 9.7222e-6)
     memory_gb: 0.125                 # sandbox-lambda is 128 MB
-    request_usd: 2.0e-7
-    on_demand_gb_s_usd: 1.66667e-5
-    pc_allocation_gb_s_usd: 4.1667e-6  # charged on allocated PC (controller log), minutes in pc_period
-    pc_duration_gb_s_usd: 9.7222e-6    # on the share served by PC (CloudWatch ProvisionedConcurrencyInvocations)
+    request_usd: 2.0e-7              # APS3-Request
+    on_demand_gb_s_usd: 1.66667e-5   # APS3-Lambda-GB-Second, first tier (0-6B GB-s/month)
+    pc_allocation_gb_s_usd: 4.4985e-6  # APS3-Lambda-Provisioned-Concurrency; charged on allocated PC (controller log), minutes in pc_period
+    pc_duration_gb_s_usd: 1.04966e-5   # APS3-Lambda-Provisioned-GB-Second; on the share served by PC (CloudWatch ProvisionedConcurrencyInvocations)
 
 results_figures:
   # src/evaluation/plot_results.py: thesis figures + table from results/analysis/RUN.json.

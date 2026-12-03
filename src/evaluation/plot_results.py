@@ -76,6 +76,8 @@ def table(res) -> pd.DataFrame:
             "p99_inside_spikes_ms": r.get("pc_period_inside_spikes", {}).get("p99_ms"),
             "p95_outside_spikes_ms": r.get("pc_period_outside_spikes", {}).get("p95_ms"),
             "p99_outside_spikes_ms": r.get("pc_period_outside_spikes", {}).get("p99_ms"),
+            "p99_spike_onsets_ms": r.get("pc_period_spike_onsets", {}).get("p99_ms"),
+            "p999_spike_onsets_ms": r.get("pc_period_spike_onsets", {}).get("p999_ms"),
             "pc_allocated_mean": r.get("pc_allocated_mean", 0.0),
             "cost_per_m_requests_pc_period_usd": round(r["cost_per_request_pc_period_usd"] * 1e6, 4),
             "cost_per_m_requests_whole_run_usd": round(r["cost_per_request_usd"] * 1e6, 4),

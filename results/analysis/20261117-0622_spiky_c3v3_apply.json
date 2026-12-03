@@ -212,6 +212,18 @@
     "felt_cold_starts": 0,
     "on_demand_inits": 0
   },
+  "pc_period_spike_onsets": {
+    "requests": 241153,
+    "p95_ms": 102.2,
+    "p99_ms": 145.5,
+    "p999_ms": 722.3,
+    "felt_cold_starts": 206,
+    "on_demand_inits": 206,
+    "window_s": [
+      0,
+      30
+    ]
+  },
   "pc_allocated_mean": 101.7,
   "pc_allocated_min": 59,
   "actions": {

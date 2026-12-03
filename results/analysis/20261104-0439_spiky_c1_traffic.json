@@ -164,6 +164,18 @@
     "felt_cold_starts": 1,
     "on_demand_inits": 16
   },
+  "pc_period_spike_onsets": {
+    "requests": 238049,
+    "p95_ms": 61.5,
+    "p99_ms": 96.2,
+    "p999_ms": 3153.5,
+    "felt_cold_starts": 385,
+    "on_demand_inits": 396,
+    "window_s": [
+      0,
+      30
+    ]
+  },
   "pc_allocation_usd": 0.0,
   "cost_per_request_usd": 2.156e-07,
   "cost_per_request_pc_period_usd": 2.156e-07

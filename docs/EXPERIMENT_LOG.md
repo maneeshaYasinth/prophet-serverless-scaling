@@ -2130,3 +2130,34 @@ resolved; details are in the run entries named.
 - Conclusions unchanged: the ranking of conditions and the felt cold start / latency
   results do not depend on price; the PC premium grows ~2-6 points. All costs reported from
   now on are ap-south-1 list prices (no free tier, no Savings Plans).
+
+### Analysis: 2026-12-03-2 (tail latency at spike onsets; P95/P99 rise inside spikes not confirmed on seed 9, no AWS run)
+- Why: the research aim includes tail latency, but over the whole PC period felt cold starts are
+  ~0.02% of requests (seed 7 C1: 386 of 1.84 M), too few to move P95 (5%) or P99 (1% = ~18,000
+  requests): even P99.99 barely moves (C1 3,163 ms, C3 v3 3,114 ms). Their effect on the tail is
+  only visible where they concentrate, the first seconds of each spike.
+- What: `run_analysis.py` writes `pc_period_spike_onsets`: requests that start in the first
+  `evaluation.spike_onset_window_s` = [0, 30] s of each spike (clipped to the spike), within the
+  PC period. Same window for every condition. **Chosen after the main results were known:
+  secondary analysis, reported beside `pc_period`, never instead of it.** Re-ran the nine spiky
+  runs: diff = the new field only. `results_3x3.csv` gains `p99_spike_onsets_ms`,
+  `p999_spike_onsets_ms`.
+- Spike onsets, PC period:
+  | Run | Requests | P95 | P99 | P99.9 | Felt |
+  |---|---|---|---|---|---|
+  | Seed 7 C1 | 238,049 | 61.5 | 96.2 | **3,153.5** | 385 |
+  | Seed 7 C2 | 237,508 | 103.5 | 146.6 | 3,198.7 | 404 |
+  | Seed 7 Layer 2 only | 245,022 | 102.3 | 141.7 | 694.3 | 140 |
+  | Seed 7 Layers 2+3 | 241,755 | 97.1 | 142.1 | 682.3 | 143 |
+  | Seed 7 C3 v3 | 241,153 | 102.2 | 145.5 | **722.3** (-77%) | 206 |
+  | Seed 9 C1 | 224,253 | 80.9 | 117.4 | 613.9 | 119 |
+  | Seed 9 C3 v3 | 229,072 | 69.4 | 114.0 | 566.1 (-8%) | 37 |
+- Reading: on seed 7, C3 v3 cuts the far tail at spike onsets from ~3.2 s to ~0.7 s (P99.9),
+  because cold starts are >0.1% of onset requests in C1 (385 of 238k) and they set P99.9 there.
+  On seed 9, C1 had fewer onset cold starts (119), so P99.9 was already 614 ms and the gain is
+  small. P95/P99 at onsets are not improved on seed 7 (61.5 / 96.2 C1 vs 102.2 / 145.5 C3 v3).
+- Correction to Known issue 19 ("P95/P99 inside spikes rise whenever PC is allocated"): it rests
+  on seed 7 only, where C1 is the low run (inside-spike P95 60.5 ms vs C2 102.5, C3 v3 97.8). On
+  seed 9 there is no rise: inside-spike P95 C1 87.1 ms vs C3 v3 83.8 ms. The cause may be
+  session-to-session variation in the C1 seed 7 run rather than PC. Check: repeat C1 spiky seed 7
+  (Run 2026-12-0x, planned); if its inside-spike P95 is ~85 ms, the rise is not a PC effect.

@@ -111,6 +111,11 @@ evaluation:
   warmup_minutes: [0, 63]      # no PC in any condition: within-run control
   pc_period_minutes: [65, 155] # the controller is in charge (first decision at minute 64)
   spike_window_s: [5, 30]      # a spike's felt cold starts: from 5 s before onset to 30 s after its end
+  # Secondary analysis (Analysis 2026-12-03-2): latency in the first seconds of each spike, where
+  # felt cold starts concentrate. Over the whole PC period they are ~0.02% of requests, too few to
+  # move P95/P99, so their effect on the tail only shows here. Chosen after the main results were
+  # known: reported beside pc_period, never instead of it; same window for every condition
+  spike_onset_window_s: [0, 30]
   # Handover (Run 2026-11-17-1): the first decision lands in minute 63-65 depending on the run's start
   # second, and PC needs pc_ready_minutes (2) to be READY, so no condition can have PC before ~minute 67.
   # Reported alongside pc_period, never instead of it: the same period without minutes 65-67 and without

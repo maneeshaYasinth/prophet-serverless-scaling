@@ -16,7 +16,9 @@ Definitions (configs/experiment_config.yaml, evaluation):
     periods           warmup_minutes (no PC anywhere) and pc_period_minutes; also
                       pc_period_after_handover: the PC period without minutes before
                       handover_end_minute and without spikes that started before it
-                      (reported beside pc_period, same rule for every condition)
+                      (reported beside pc_period, same rule for every condition);
+                      spiky runs also pc_period_spike_onsets: the first spike_onset_window_s
+                      of each spike, where felt cold starts concentrate (secondary analysis)
     cost              requests + on-demand GB-s on the non-PC share + PC duration GB-s on
                       the PC share + PC allocation on allocated PC during the PC period
 
@@ -140,6 +142,13 @@ def analyse(run: str, cw_path: str | None, cfg: dict) -> dict:
     if spikes:
         out["pc_period_inside_spikes"] = period_stats(df[pc_mask & in_spike], felt_ms)
         out["pc_period_outside_spikes"] = period_stats(df[pc_mask & ~in_spike], felt_ms)
+        # Spike onsets (evaluation.spike_onset_window_s): where felt cold starts concentrate, so
+        # their effect on the far tail (P99.9) shows here; secondary analysis (Analysis 2026-12-03-2)
+        a, b = ev["spike_onset_window_s"]
+        onset = np.zeros(len(df), bool)
+        for s, e in spikes:
+            onset |= ((df.start >= s + a) & (df.start < min(s + b, e))).to_numpy()
+        out["pc_period_spike_onsets"] = {**period_stats(df[pc_mask & onset], felt_ms), "window_s": [a, b]}
 
     # PC and cost
     pr = ev["pricing"]
@@ -185,7 +194,7 @@ def show(r: dict):
     print(f"\n== {r['run']} ({r['condition']}, {r['pattern']}, seed {r['seed']}): "
           f"{r['requests']:,} requests, {r['errors']} errors")
     for k in ("warmup", "pc_period", "pc_period_after_handover", "pc_period_inside_spikes",
-              "pc_period_outside_spikes"):
+              "pc_period_outside_spikes", "pc_period_spike_onsets"):
         if r.get(k):
             print(f"  {k:<26} {r[k]}")
     for k in ("pc_allocated_mean", "pc_allocated_min", "pc_served_share_pc_period", "spilled_pc_period",

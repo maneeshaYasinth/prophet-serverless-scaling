@@ -453,9 +453,9 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 // ---------------------------------------------------------------- 16 Results: cold starts
 {
   const s = slide("Experiments and results", "C3 roughly halves felt cold starts on spiky traffic",
-    "Spiky seed 7: C1 386, C2 406, C3 206, all over minutes 65 to 155. C2 is no better than reactive: the point forecast smooths over short spikes. On a second seed C3 cut 119 to 53. Excluding the handover spike at minute 65, which no condition could cover, seed 7 goes 310 to 129. Steady and seasonal had almost nothing to fix.");
+    "Spiky seed 7: C1 386, C2 406, C3 206, all over minutes 65 to 155. C2 is no better than reactive: the point forecast smooths over short spikes. A repeat reactive run on seed 7 had 304, so against that run the cut is 32 percent; both reactive runs are reported. On a second seed C3 cut 119 to 53. Excluding the handover spike at minute 65, which no condition could cover, seed 7 goes 310 to 129. Steady and seasonal had almost nothing to fix.");
   s.addImage({ path: path.join(__dirname, "chart_cold.png"), x: M, y: 1.45, w: 6.6, h: 4.9 });
-  const st = [["−47%", "spiky, seed 7 (386 → 206)"], ["−55%", "spiky, seed 9 (119 → 53)"]];
+  const st = [["−47%", "spiky, seed 7 (386 → 206)\nRepeat C1 run (304): −32%"], ["−55%", "spiky, seed 9 (119 → 53)"]];
   st.forEach(([b, t], i) => {
     const y = 1.5 + i * 1.75;
     card(s, 7.6, y, 5.13, 1.55, AMBER_L);
@@ -490,7 +490,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 // ---------------------------------------------------------------- 18 Results: latency
 {
   const s = slide("Experiments and results", "Tail latency: P95 / P99 unchanged, far tail cut at spike onsets",
-    "Over the whole controller period, felt cold starts are about 0.02 percent of requests: 386 of 1.84 million. P99 is set by the slowest one percent, about 18,000 requests, so even removing every cold start could not move P95 or P99. Cold starts concentrate in the first seconds of each spike. There, on seed 7, P99.9 fell from 3.2 seconds with reactive scaling to 0.7 seconds with C3. On seed 9 the reactive run had fewer onset cold starts, so P99.9 was already 614 ms and the gain is small. This onset window is a secondary analysis, chosen after the main results, with the same 30-second window for every condition. On seed 7, P95 inside spikes was higher with PC, but seed 9 does not show this, so a repeat C1 run will check it.");
+    "Over the whole controller period, felt cold starts are about 0.02 percent of requests: 386 of 1.84 million. P99 is set by the slowest one percent, about 18,000 requests, so even removing every cold start could not move P95 or P99. Cold starts concentrate in the first seconds of each spike. There, on seed 7, P99.9 fell from 3.2 seconds with reactive scaling to 0.7 seconds with C3. On seed 9 the reactive run had fewer onset cold starts, so P99.9 was already 614 ms and the gain is small. This onset window is a secondary analysis, chosen after the main results, with the same 30-second window for every condition. On seed 7, P95 inside spikes first looked higher with PC. A repeat reactive run with no PC gave 104 ms inside spikes, the same as C3, so that was session-to-session noise, not PC. The onset result repeated: 3.1 seconds again for reactive.");
   s.addImage({ path: path.join(__dirname, "chart_onset.png"), x: M, y: 1.45, w: 7.2, h: 4.9 });
   const pts = [
     ["0.02%", "of requests are felt cold starts: too few to move P95 / P99"],
@@ -565,7 +565,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     "Answer the research question directly: yes for spiky traffic, with a cost; no for steady and seasonal. Tail latency: P95 and P99 unchanged, but the far tail at spike onsets fell sharply on seed 7. Then limitations and what comes next.");
   T(s, "Answer to the research question", { x: M, y: 1.45, w: 6, h: 0.45, fontSize: 20, bold: true, color: NAVY });
   const a = [
-    ["Spiky", "Yes: −47 to −55% felt cold starts, at +75% cost", AMBER_L],
+    ["Spiky", "Yes: −32 to −55% felt cold starts, at +75% cost", AMBER_L],
     ["Steady / seasonal", "No: nothing to fix; +16 to 20% cost", ICE_L],
     ["Tail latency", "P95 / P99 unchanged; P99.9 at spike onsets −77% (seed 7)", ICE_L],
   ];
@@ -578,13 +578,14 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   card(s, 7.0, 1.45, 5.73, 2.4, GREY_L);
   T(s, "Limitations", { x: 7.3, y: 1.6, w: 5.2, h: 0.45, fontSize: 19, bold: true, color: NAVY });
   T(s, [
-    { text: "One run per cell (spiky: two seeds)", options: { bullet: true, breakLine: true } },
+    { text: "One run per cell (spiky: two seeds, C1 seed 7 twice)", options: { bullet: true, breakLine: true } },
+    { text: "Session noise: P95 in spikes varies ~40 ms", options: { bullet: true, breakLine: true } },
     { text: "Test function with simulated 3 s init, synthetic traffic", options: { bullet: true } },
   ], { x: 7.3, y: 2.1, w: 5.2, h: 1.6, fontSize: 16, paraSpaceAfter: 6 });
   card(s, 7.0, 4.05, 5.73, 2.55, NAVY);
   T(s, "Next", { x: 7.3, y: 4.2, w: 5.2, h: 0.45, fontSize: 19, bold: true, color: AMBER });
   T(s, [
-    { text: "Repeat C1 spiky seed 7: check latency inside spikes", options: { bullet: true, breakLine: true } },
+    { text: "Repeat runs per cell to size session noise", options: { bullet: true, breakLine: true } },
     { text: "Real application (snip-infra)", options: { bullet: true, breakLine: true } },
     { text: "Future work: Cloud Run, Azure Functions", options: { bullet: true } },
   ], { x: 7.3, y: 4.7, w: 5.2, h: 1.8, fontSize: 16, color: WHITE, paraSpaceAfter: 6 });
@@ -618,7 +619,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     const x = 9.6 + (i % 4) * 0.6, y = 2.2 + Math.floor(i / 4) * 0.6;
     s.addShape(pres.shapes.ROUNDED_RECTANGLE, { x, y, w: 0.42, h: 0.42, rectRadius: 0.06, fill: { color: i === 5 ? RED : AMBER }, line: { type: "none" } });
   }
-  s.addNotes("Likely questions: Doesn't AWS already do predictive scaling for Lambda? (Target tracking is reactive; scheduled scaling is manual and does not learn.) Why is C3 75% more expensive? Why did P95 get worse inside spikes? Why Locust, not k6?");
+  s.addNotes("Likely questions: Doesn't AWS already do predictive scaling for Lambda? (Target tracking is reactive; scheduled scaling is manual and does not learn.) Why is C3 75% more expensive? Why did P95 get worse inside spikes? (It did not: a repeat C1 run with no PC gave 104 ms, same as C3; the first C1 run was low by chance.) Why Locust, not k6?");
 }
 
 (async () => {

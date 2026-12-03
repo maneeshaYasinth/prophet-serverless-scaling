@@ -49,7 +49,7 @@ resolved; details are in the run entries named.
 | 16 | PC allocation time varies: raises took 1-5 min to reach READY (median 2; 7 of 19 took 3 min or more), longer than `pc_ready_minutes: 2`; small raises right after another change took 5 min twice | 2026-11-02-1 | Open: consider pc_ready 3, which needs `lead_time_minutes` 11 for the raise window |
 | 17 | Spillover to on-demand environments with provisioned ones free: 25-48% of invocations spilled in minutes where PC utilisation peaked below 1.0. Mostly served by warm on-demand environments, so not cold starts, but it means PC is not the only capacity serving traffic | 2026-11-01-1 | Open: observed, cause not confirmed; report spillover alongside cold starts |
 | 18 | Visible cold-start counts vary a lot between sessions under identical conditions: minutes 0-63 (same traffic, no PC in either run) gave 3 mid-run visible cold starts in 2026-11-03-1 and 13 in 2026-11-02-1 | 2026-11-03-1 | Open: single runs cannot separate conditions on counts this small; needs replicate runs, or a pattern with more cold starts, or both. Compare conditions with the warm-up period as a within-run control |
-| 19 | Client latency inside spikes rises whenever PC is allocated: in-spike P95 ~101 ms in C2 and C3 against 60.5 ms in C1 (PC period), outside spikes unchanged (46-47 ms), warm-up (no PC) unchanged. In C3 the rise is the same for requests served by provisioned and by on-demand environments, and in spikes with almost no spillover, so it is not spillover. Billed duration is unchanged (median 2 ms), so the extra time is outside the function (invoke path at ~1,000 req/s with PC on the alias is the likely place, not confirmed). Not controller CPU (one Prophet step ~0.05 s) | 2026-11-04-3 | Open (2026-11-06-1): affects P95/P99 for every PC condition under spiky load. A diagnostic run with static PC (no controller) would show whether PC alone causes it |
+| 19 | Client latency inside spikes rises whenever PC is allocated: in-spike P95 ~101 ms in C2 and C3 against 60.5 ms in C1 (PC period), outside spikes unchanged (46-47 ms), warm-up (no PC) unchanged. In C3 the rise is the same for requests served by provisioned and by on-demand environments, and in spikes with almost no spillover, so it is not spillover. Billed duration is unchanged (median 2 ms), so the extra time is outside the function (invoke path at ~1,000 req/s with PC on the alias is the likely place, not confirmed). Not controller CPU (one Prophet step ~0.05 s) | 2026-11-04-3 | Resolved (2026-12-03-3): not a PC effect. A repeat of C1 seed 7 with no PC gave inside-spike P95 104.1 ms (original 60.5); the original C1 run was the low outlier. Inside-spike P95/P99 varies ~40 ms between sessions; condition differences of that size are noise from one run per cell |
 
 ## Runs
 
@@ -2161,3 +2161,45 @@ resolved; details are in the run entries named.
   seed 9 there is no rise: inside-spike P95 C1 87.1 ms vs C3 v3 83.8 ms. The cause may be
   session-to-session variation in the C1 seed 7 run rather than PC. Check: repeat C1 spiky seed 7
   (Run 2026-12-0x, planned); if its inside-spike P95 is ~85 ms, the rise is not a PC effect.
+
+### Run: 2026-12-03-3
+- Condition: C1 reactive baseline (no PC), `traffic`; **repeat** of Run 2026-11-04 seed 7
+  (`20261104-0439_spiky_c1_traffic`), planned in Analysis 2026-12-03-2 to test Known issue 19
+- Traffic pattern: spiky, `SEED=7`, `USER_RPS=10`, `NOISE_PCT=10`, `DRIFT_PCT=20`, 155 min
+  (identical schedule to the original: same 16 spike starts)
+- Data source: EC2 load generator (c7i-flex.large, `LOCUST_PROCESSES=2`), run
+  `20261203-0451_spiky_c1_traffic`; fresh version 34. meta.json records commit `2222fb7`;
+  that commit was later reworded to `ab9c44b` (only the message changed; tree identical).
+  CloudWatch export `data/processed/spiky_c1_ec2_run3.csv` (fetched 2026-12-03, with PC
+  metrics: all 0). Instance stopped by `autostop`; PC none afterwards (checked)
+- Duration / sample size: 155 min, 04:51:15-07:27 UTC, 3,197,853 requests, 0 failures
+- Results (`results/analysis/20261203-0451_spiky_c1_traffic.json`), PC period (min 65-155):
+
+  | | C1 original (11-04) | **C1 repeat (12-03)** | C3 v3 seed 7 (11-17) |
+  |---|---|---|---|
+  | Felt cold starts | 386 | **304** | 206 |
+  | Felt, after handover (min 67+) | 310 | 231 | - |
+  | Warm-up felt (min 0-63, no PC) | 180 | 141 | - |
+  | P95 / P99, whole PC period (ms) | 54.9 / 68.2 | **86.9 / 115.6** | 81.4 / 111.0 |
+  | P95 / P99 inside spikes (ms) | 60.5 / 79.1 | **104.1 / 132.4** | 97.8 / - |
+  | P95 outside spikes (ms) | 46.0 | 45.0 | 45.4 |
+  | P99.9 at spike onsets, 0-30 s (ms) | 3,153.5 | **3,120.8** | 722.3 |
+  | Cost per request | $2.16e-7 | $2.13e-7 | $3.77e-7 |
+  | Mean Lambda duration, PC period (CW) | 4.6 ms | 5.1 ms | 5.4 ms |
+
+- Reading:
+  - **Known issue 19 is not a PC effect.** With no PC at all, the repeat's inside-spike P95 is
+    104.1 ms, the same level as C2 / C3 (~98-102 ms). The original C1 run (60.5 ms) was the
+    outlier. Inside-spike P95/P99 varies by ~40 ms between sessions with identical traffic and
+    configuration; outside spikes it does not (45-46 ms). Lambda duration differs by < 1 ms,
+    so the variation is on the client / invoke path, not in the function.
+  - Consequence: inside-spike and whole-period P95/P99 differences between conditions of
+    the size seen so far (tens of ms) are within session-to-session noise and cannot be
+    attributed to the scaling strategy from one run per cell.
+  - **The spike-onset far-tail result replicates**: P99.9 at onsets 3,120.8 ms vs 3,153.5 ms
+    in the original. C3 v3 (722.3 ms) is -77% against either C1 run.
+  - Felt cold starts vary between C1 sessions too (386 vs 304, warm-up 180 vs 141). C3 v3's
+    206 is -47% against the original and -32% against the repeat. Reporting both C1 runs
+    (or their mean, 345 -> -40%) is more honest than picking one.
+- Figures / 3x3 table not changed yet: `results_3x3.csv` still uses the original C1 for the
+  seed 7 spiky cell (decision pending: original only, mean of both, or both shown).

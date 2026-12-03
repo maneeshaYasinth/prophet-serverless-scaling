@@ -169,6 +169,7 @@ demo:
     20261102-1539_seasonal_c2_apply: data/processed/seasonal_c2_apply_ec2_run1_5min.csv  # 5-min only
     20261110-1401_seasonal_c3_apply: data/processed/seasonal_c3full_apply_ec2_run1.csv
     20261130-0459_seasonal_c3v3_apply: data/processed/seasonal_c3v3_seed7_apply_ec2_run1.csv
+    20261203-1709_spiky_c3v3_apply: data/processed/spiky_c3v3_seed7_demo90_apply_ec2_run1.csv  # demo rehearsal, 90 min
   default_run: 20261117-0622_spiky_c3v3_apply   # spiky C3 v3, seed 7: the headline result
   play_step_seconds: 0.6         # replay autoplay: wall-clock seconds per run minute
   live_pc_poll_seconds: 5        # live: PC status refresh (get_provisioned_concurrency_config)

@@ -2251,3 +2251,32 @@ resolved; details are in the run entries named.
   uses. Lower is better.* ARIMA starts close to Prophet one minute ahead and more than doubles
   its error by six minutes; Prophet stays flat. Steady and spiky figures:
   `results/rolling_forecast/{steady_c1_seed7_ec2_run1,spiky_c1_ec2_run2}_comparison_arima.png`.
+
+### Run: 2026-12-03-5 (demo rehearsal, not a result)
+- Purpose: watch the live dashboard (Live tab, dark theme) while a controlled run hits the
+  Lambda. Not part of the 3x3: 90 min instead of 155, so the spike schedule differs from
+  every seed 7 result run (the generator places spikes over the run's own duration).
+- Condition: C3 v3 (`c3v3 apply`), spiky, `SEED=7`, 90 min, commit 37cb451, c7i-flex.large
+- Run: `20261203-1709_spiky_c3v3_apply`, Lambda version 35, 1,825,511 requests, 0 errors.
+  Autostop cleaned up (PC deleted, instance stopped); verified with `session.sh status`.
+- CloudWatch export: `data/processed/spiky_c3v3_seed7_demo90_apply_ec2_run1.csv`; added to
+  `demo.cloudwatch_exports`, so the Replay tab can play it.
+- Results (`results/analysis/20261203-1709_spiky_c3v3_apply.json`):
+
+  | Period | Requests | P95 ms | P99 ms | Felt cold starts |
+  |---|---|---|---|---|
+  | Warm-up (0-63) | 1,433,952 | 80.3 | 111.2 | 212 |
+  | PC period (65-90) | 361,034 | 41.3 | 45.4 | 0 |
+
+  - First decision 18:13 (minute 64): `yhat_upper` 71.6k/min -> target 120 (the cap),
+    READY by 18:15. PC then fell steadily to 70-79 as the big early spikes left the 60-minute
+    window (12 lowers, 9 raises); mean allocated 94.1, min 69. PC served 100% of PC-period
+    invocations, 0 spilled. PC allocation $0.079.
+- Notes:
+  - No spike fell in the PC period: all nine started by minute 57.3, so the 0 felt cold
+    starts test nothing about spikes. Base traffic alone is served by PC as expected.
+  - For a live demo, pick a seed whose spikes land after PC is READY (minute 67). Checked
+    offline with `TrafficPatternShape` at 90 min: seed 27 -> spikes at 71.7, 73.8, 80.1,
+    84.2; seed 5 -> 70.0, 79.3, 83.0; seed 2 -> 73.5, 83.5, 84.1. Seed 7 at 90 min has none.
+  - Dashboard: badge none -> IN_PROGRESS -> READY in < 2 min, matching the 84 s scale-up;
+    "PC in use" tracked peak concurrency exactly (e.g. 16 = 16 at 18:27).

@@ -2203,3 +2203,51 @@ resolved; details are in the run entries named.
     (or their mean, 345 -> -40%) is more honest than picking one.
 - Figures / 3x3 table not changed yet: `results_3x3.csv` still uses the original C1 for the
   seed 7 spiky cell (decision pending: original only, mean of both, or both shown).
+
+### Analysis: 2026-12-03-4 (forecaster benchmark: Prophet vs auto-ARIMA, offline, no AWS run)
+- Why: supervisor question (email 2026-12-03): with only 60 minutes of history, should the
+  forecaster be a short-memory stochastic model instead of Prophet?
+- Model: auto-ARIMA (`src/forecasting/arima_forecast.py`), refitted per window as
+  auto.arima does (Hyndman & Khandakar 2008): d in 0..1 by KPSS test (5%), then p, q in 0..2
+  by lowest AICc; constant (d = 0) or drift (d = 1); band = its own 95% prediction interval.
+  Non-seasonal: 60 points hold only two 30-minute cycles, too few for seasonal ARIMA terms.
+  Settings `forecasting.arima` in the config; statsmodels 0.15.0 added to requirements.
+- Harness: `rolling_forecast` walk-forward, identical windows for every model (W = 60, H = 10,
+  S = 1), new `--trim-edges` (first and last minute are partial), then
+  `compare_forecasters --models ...` (now also reports horizons 6-9, the steps a live
+  decision uses). One seed 7 run per pattern; the invocation series does not depend on the
+  scaling condition, so the seasonal cell uses the C3 v3 export.
+- Data: `steady_c1_seed7_ec2_run1`, `spiky_c1_ec2_run2`, `seasonal_c3v3_seed7_apply_ec2_run1`
+  (83-85 origins each, 830-850 paired forecasts).
+- Results (MAE in invocations per minute, horizons 6-9; skill = 1 - MAE_Prophet / MAE_benchmark):
+
+  | Pattern | Prophet MAE | Auto-ARIMA MAE | Seasonal naive MAE | Skill vs ARIMA | Prophet closer (all h) | Coverage P / A |
+  |---|---|---|---|---|---|---|
+  | Steady | 1,005 | 1,091 | n/a | +0.079 | 60.4% | 92.1% / 90.9% |
+  | Spiky | 11,168 | 11,498 | n/a | +0.029 | 54.7% | 89.5% / 89.5% |
+  | Seasonal | 1,153 | 2,681 | 1,627 | +0.570 | 66.9% | 88.8% / 85.9% |
+
+  - ARIMA orders chosen (h = 1 origins): steady mostly (0,0,1), (1,0,0), (2,0,1); spiky
+    (1,0,0) in 50 of 83; seasonal (2,0,2) in 68 of 85.
+- Notes:
+  - Steady: near tie (Prophet 8% less error). Without structure to learn, both models
+    reduce to a level plus noise.
+  - Spiky: tie; both miss the spikes (MAPE ~53%). Spikes are not predictable from the
+    previous hour by either model, which is why Layer 3 (z-score override) exists, not a
+    reason to prefer either forecaster.
+  - Seasonal: ARIMA is closest to Prophet 1 minute ahead (1,493 vs 1,107) and its error
+    then rises to ~2,700 by 6-9 minutes: a short-memory model reverts
+    to the window mean and cannot anticipate the next turn of the cycle. Prophet's error is
+    flat across horizons because its seasonal term carries the cycle forward. Decisions use
+    6-9 minutes ahead, so that is where the comparison matters.
+  - Limitation: one run per pattern; seasonal ARIMA (SARIMA) not tested (needs more than two
+    cycles of history).
+- Figures:
+
+  ![Prophet vs auto-ARIMA vs seasonal naive, seasonal](../results/rolling_forecast/seasonal_c3v3_seed7_apply_ec2_run1_comparison_snaive_arima.png)
+
+  *Mean absolute error (invocations per minute) by forecast horizon on the same walk-forward
+  origins, seasonal seed 7. The shaded band marks horizons 6-9, the steps a scaling decision
+  uses. Lower is better.* ARIMA starts close to Prophet one minute ahead and more than doubles
+  its error by six minutes; Prophet stays flat. Steady and spiky figures:
+  `results/rolling_forecast/{steady_c1_seed7_ec2_run1,spiky_c1_ec2_run2}_comparison_arima.png`.

@@ -6,5 +6,6 @@ matplotlib>=3.7
 pyyaml>=6.0
 locust>=2.20
 scikit-learn>=1.3
+statsmodels>=0.14   # ARIMA benchmark (src/forecasting/arima_forecast.py)
 streamlit==1.67.0   # demo dashboard (src/demo/dashboard.py)
 plotly==7.2.0

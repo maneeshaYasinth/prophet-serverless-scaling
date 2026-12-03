@@ -51,13 +51,15 @@ def rolling_origin_forecast(
     seasonality_period_minutes: float,
     fourier_order: int,
     model: str = "prophet",
+    arima_cfg: dict | None = None,
 ) -> pd.DataFrame:
     """
     Returns one row per (origin, horizon step) with columns:
     origin, ds, h, y, yhat, yhat_lower, yhat_upper.
     `df` must be a regular 1-minute series with columns ds, y.
-    model: "prophet" (C2) or "snaive" (seasonal-naive benchmark); both see
-    exactly the same windows, so their errors are directly comparable.
+    model: "prophet" (C2), "snaive" (seasonal-naive benchmark) or "arima" (auto-ARIMA
+    benchmark, settings arima_cfg); all see exactly the same windows, so their errors are
+    directly comparable.
     """
     rows = []
     for origin in range(window, len(df) - horizon + 1, step):
@@ -65,6 +67,12 @@ def rolling_origin_forecast(
         actual = df.iloc[origin : origin + horizon]
         if model == "snaive":
             fcst = seasonal_naive_forecast(train, actual.ds, seasonality_period_minutes, interval_width)
+        elif model == "arima":
+            # Imported here: statsmodels is needed only for this offline benchmark, and the
+            # live controller, demo and traffic_env import this module (EC2 venv lacks it)
+            from src.forecasting.arima_forecast import arima_forecast
+
+            fcst = arima_forecast(train, actual.ds, interval_width, **arima_cfg)
         else:
             fitted = fit_vanilla_prophet(
                 train,
@@ -83,6 +91,7 @@ def rolling_origin_forecast(
                     "yhat": f.yhat,
                     "yhat_lower": f.yhat_lower,
                     "yhat_upper": f.yhat_upper,
+                    **({"order": f.order} if model == "arima" else {}),
                 }
             )
     return pd.DataFrame(rows)
@@ -149,8 +158,10 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("data", help="Prophet-ready CSV with ds, y (1-minute steps)")
     p.add_argument("--pattern", default="seasonal", help="traffic_patterns key in the config")
-    p.add_argument("--model", choices=["prophet", "snaive"], default="prophet",
-                   help="forecaster; snaive outputs get a _snaive suffix")
+    p.add_argument("--model", choices=["prophet", "snaive", "arima"], default="prophet",
+                   help="forecaster; snaive / arima outputs get a _snaive / _arima suffix")
+    p.add_argument("--trim-edges", action="store_true",
+                   help="drop the first and last minute (partial: the run starts and ends mid-minute)")
     args = p.parse_args()
 
     cfg = yaml.safe_load(CONFIG_PATH.read_text())
@@ -163,6 +174,8 @@ def main():
     np.random.seed(roll["random_seed"])  # Prophet's uncertainty sampling uses numpy's global RNG
 
     df = pd.read_csv(args.data, parse_dates=["ds"])[["ds", "y"]]
+    if args.trim_edges:
+        df = df.iloc[1:-1].reset_index(drop=True)
     results = rolling_origin_forecast(
         df,
         window=roll["training_window_minutes"],
@@ -172,6 +185,7 @@ def main():
         seasonality_period_minutes=period,
         fourier_order=roll["fourier_order"],
         model=args.model,
+        arima_cfg=fc["arima"],
     )
     if results.empty:
         raise SystemExit("No complete forecast origins: series shorter than window + horizon.")
@@ -183,6 +197,7 @@ def main():
     meta = {
         "data": args.data,
         "model": args.model,
+        "trim_edges": args.trim_edges,
         "pattern": args.pattern,
         "training_window_minutes": roll["training_window_minutes"],
         "horizon_minutes": horizon,
@@ -191,6 +206,8 @@ def main():
         "fourier_order": roll["fourier_order"],
         "interval_width": fc["confidence_interval"],
         "origins": int(results.origin.nunique()),
+        **({"arima_orders": results[results.h == 1].order.value_counts().to_dict()}
+           if args.model == "arima" else {}),
         "negative_yhat_lower_pct": round(float((results.yhat_lower < 0).mean() * 100), 2),
         "per_horizon": summary.round(3).reset_index().to_dict(orient="records"),
     }

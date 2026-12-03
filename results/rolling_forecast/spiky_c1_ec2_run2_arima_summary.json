@@ -1,0 +1,102 @@
+{
+  "data": "data/processed/spiky_c1_ec2_run2.csv",
+  "model": "arima",
+  "trim_edges": true,
+  "pattern": "spiky",
+  "training_window_minutes": 60,
+  "horizon_minutes": 10,
+  "step_minutes": 1,
+  "seasonality_period_minutes": null,
+  "fourier_order": 3,
+  "interval_width": 0.95,
+  "origins": 83,
+  "arima_orders": {
+    "(1, 0, 0)": 50,
+    "(2, 0, 1)": 18,
+    "(0, 0, 1)": 14,
+    "(2, 0, 0)": 1
+  },
+  "negative_yhat_lower_pct": 97.83,
+  "per_horizon": [
+    {
+      "h": 1,
+      "n": 83,
+      "mae": 9045.346,
+      "mape_pct": 42.181,
+      "coverage_pct": 87.952,
+      "mean_band_width": 55635.845
+    },
+    {
+      "h": 2,
+      "n": 83,
+      "mae": 11335.225,
+      "mape_pct": 52.859,
+      "coverage_pct": 89.157,
+      "mean_band_width": 61665.509
+    },
+    {
+      "h": 3,
+      "n": 83,
+      "mae": 11405.387,
+      "mape_pct": 53.046,
+      "coverage_pct": 87.952,
+      "mean_band_width": 62684.298
+    },
+    {
+      "h": 4,
+      "n": 83,
+      "mae": 11746.044,
+      "mape_pct": 55.036,
+      "coverage_pct": 89.157,
+      "mean_band_width": 63189.88
+    },
+    {
+      "h": 5,
+      "n": 83,
+      "mae": 11634.512,
+      "mape_pct": 55.874,
+      "coverage_pct": 89.157,
+      "mean_band_width": 63672.691
+    },
+    {
+      "h": 6,
+      "n": 83,
+      "mae": 11406.118,
+      "mape_pct": 56.383,
+      "coverage_pct": 90.361,
+      "mean_band_width": 64063.369
+    },
+    {
+      "h": 7,
+      "n": 83,
+      "mae": 11619.262,
+      "mape_pct": 55.699,
+      "coverage_pct": 89.157,
+      "mean_band_width": 64310.841
+    },
+    {
+      "h": 8,
+      "n": 83,
+      "mae": 11497.068,
+      "mape_pct": 55.191,
+      "coverage_pct": 89.157,
+      "mean_band_width": 64435.82
+    },
+    {
+      "h": 9,
+      "n": 83,
+      "mae": 11470.986,
+      "mape_pct": 55.18,
+      "coverage_pct": 89.157,
+      "mean_band_width": 64485.378
+    },
+    {
+      "h": 10,
+      "n": 83,
+      "mae": 11434.691,
+      "mape_pct": 54.884,
+      "coverage_pct": 89.157,
+      "mean_band_width": 64499.799
+    }
+  ]
+}

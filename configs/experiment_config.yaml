@@ -82,6 +82,15 @@ forecasting:
     step_minutes: 1              # re-forecast every minute (max evaluation points)
     fourier_order: 3             # terms for the custom seasonality; a sine cycle needs few
     random_seed: 42              # Prophet samples its uncertainty interval
+  # ARIMA benchmark (src/forecasting/arima_forecast.py), offline only: same windows as Prophet.
+  # Orders chosen per window as auto.arima does (Hyndman & Khandakar 2008): d by KPSS test,
+  # then p, q by lowest AICc. Its default search caps p and q at 5; 2 keeps 9 fits per window
+  # and is enough for minute-level dependence over 60 points
+  arima:
+    max_p: 2
+    max_d: 1
+    max_q: 2
+    kpss_alpha: 0.05             # KPSS null = stationary; difference if rejected at 5%
 
 # Realism added to every pattern by TrafficPatternShape (seeded, so identical across
 # C1/C2/C3). Without it the EC2 traffic repeats almost exactly and a copy-last-cycle

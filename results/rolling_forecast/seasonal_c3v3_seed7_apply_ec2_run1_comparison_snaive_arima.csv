@@ -1,0 +1,4 @@
+model,forecasts,mae,mape_pct,coverage_pct,mean_band_width,mae_h6_9,mape_pct_h6_9,coverage_pct_h6_9,mean_band_width_h6_9
+prophet,850,1158.6,9.14,89.5,5325.5,1153.2,9.34,88.8,5327.0
+snaive,850,1646.5,11.66,89.3,8510.0,1626.8,11.64,90.6,8510.0
+arima,850,2356.3,21.54,87.2,8834.4,2681.4,26.26,85.9,9659.6

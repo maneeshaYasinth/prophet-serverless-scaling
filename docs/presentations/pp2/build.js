@@ -127,8 +127,8 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   const cols = [
     ["Reactive (AWS today)", "Queue forms → extra staff called in → first customers wait", ICE_L, "cold",
      "Lambda: requests arrive → new environments start → first requests wait ~3 s (cold start)"],
-    ["Proactive (this project)", "Predict the lunch rush → staff ready before it starts → nobody waits", AMBER_L, "busy",
-     "Lambda: Prophet forecasts traffic → environments created in advance → no cold start"],
+    ["Proactive (this project)", "Predict the lunch rush → staff ready before it starts → far fewer people wait", AMBER_L, "busy",
+     "Lambda: Prophet forecasts traffic → environments created in advance → fewer cold starts"],
   ];
   cols.forEach(([h, cafe, fill, k, lam], i) => {
     const x = M + i * 6.2;
@@ -164,8 +164,8 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 
 // ---------------------------------------------------------------- 4 Problem
 {
-  const s = slide("Introduction", "Problem: no forecasting-based scaling for Lambda",
-    "AWS offers predictive scaling for EC2 and ECS but not for Lambda. For Lambda, target tracking waits for load (about three minutes of sustained load, three CloudWatch data points), and scheduled scaling is set by hand and never learns. Research on forecasting autoscalers targets Kubernetes and VMs, which keep long instance histories. Lambda environments are ephemeral: there is no history to learn from, so the training data has to be generated.");
+  const s = slide("Introduction", "Problem: AWS does not forecast for Lambda",
+    "AWS offers predictive scaling for EC2 and ECS but not for Lambda. For Lambda, target tracking waits for load (about three minutes of sustained load, three CloudWatch data points), and scheduled scaling is set by hand and never learns. Sources: the AWS Lambda guide on provisioned concurrency (3 minutes, 3 data points) and the Application Auto Scaling page for Lambda, which lists only target tracking and scheduled scaling. Most forecasting autoscalers target Kubernetes and VMs. Two 2025 papers forecast for Lambda; the research gap slide says how this work differs.");
   T(s, "Scaling AWS offers", { x: M, y: 1.45, w: 6, h: 0.45, fontSize: 20, bold: true, color: NAVY });
   const rows = [
     [{ text: "Service", options: { bold: true, color: WHITE, fill: { color: NAVY } } },
@@ -177,10 +177,10 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   s.addTable(rows, { x: M, y: 2.0, w: 6.4, colW: [2.9, 3.5], fontSize: 17, color: INK, fontFace: "Calibri",
     border: { type: "solid", color: "D5DCE3", pt: 1 }, rowH: [0.5, 0.5, 0.5, 0.85], valign: "middle", margin: 0.08 });
   card(s, 7.5, 1.45, 5.23, 3.0, ICE_L);
-  T(s, "Why research has not filled it", { x: 7.8, y: 1.65, w: 4.7, h: 0.45, fontSize: 20, bold: true, color: NAVY });
+  T(s, "Research on Lambda is limited", { x: 7.8, y: 1.65, w: 4.7, h: 0.45, fontSize: 20, bold: true, color: NAVY });
   T(s, [
-    { text: "Forecasting autoscalers target Kubernetes and VMs [5], which keep long instance histories to train on.", options: { bullet: true, breakLine: true } },
-    { text: "Lambda environments are ephemeral: no history exists, so training data must be self-generated.", options: { bullet: true } },
+    { text: "Most forecasting autoscalers target Kubernetes and VMs [5], with long histories to train on.", options: { bullet: true, breakLine: true } },
+    { text: "Two 2025 studies forecast for Lambda [11] [12]. This work adds three traffic patterns and cost.", options: { bullet: true } },
   ], { x: 7.8, y: 2.2, w: 4.7, h: 2.1, fontSize: 17, paraSpaceAfter: 8 });
   card(s, M, 4.85, W - 2 * M, 1.75, NAVY);
   T(s, "RESEARCH QUESTION", { x: M + 0.4, y: 5.05, w: 5, h: 0.35, fontSize: 14, bold: true, color: AMBER });
@@ -240,7 +240,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   const strands = [
     ["Serverless and cold starts", "[1] [2]", "Serverless trades control for elasticity; cold starts are a central open problem."],
     ["Auto-scaling approaches", "[3] [4] [8]", "Reactive thresholds, control theory and reinforcement learning for cloud resources."],
-    ["Forecasting-based scaling", "[5] [6]", "Predict load, provision ahead. Closest work: Prophet + LSTM on Kubernetes [5]."],
+    ["Forecasting-based scaling", "[5] [6] [11] [12]", "Predict load, provision ahead: on Kubernetes [5] and, recently, on Lambda [11] [12]."],
     ["Forecasting model", "[7]", "Prophet: decomposable trend + seasonality with uncertainty intervals."],
   ];
   strands.forEach(([h, r, b], i) => {
@@ -250,14 +250,14 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     T(s, h, { x: x + 0.3, y: 2.5, w: 2.3, h: 1.0, fontSize: 21, bold: true, color: NAVY });
     T(s, b, { x: x + 0.3, y: 3.55, w: 2.3, h: 2.1, fontSize: 17, color: INK });
   });
-  T(s, "Common thread: proactive scaling is studied where persistent instance history exists, not on ephemeral serverless platforms.",
+  T(s, "Common thread: proactive scaling is mostly studied on long-lived servers, and only recently on Lambda.",
     { x: M, y: 6.05, w: W - 2 * M, h: 0.6, fontSize: 18, italic: true, color: NAVY });
 }
 
 // ---------------------------------------------------------------- 8 LR gap
 {
-  const s = slide("Literature review", "Research gap: forecasting for ephemeral serverless",
-    "The closest work [5] forecasts with Prophet and LSTM on Kubernetes, learning from persistent history. This work targets Lambda, where the controller must generate its own training data and must respect Lambda's PC timing.");
+  const s = slide("Literature review", "Research gap: when does forecasting help Lambda?",
+    "Do not claim to be first. Kyrychenko et al. [11] forecast SQS queue metrics with DeepAR and step Lambda's provisioned concurrency up or down, reporting about 27 percent fewer cold starts for batch processing. Saravana Kumar and Samy [12] predict which invocations will be cold starts with a deep learning model and use provisioned concurrency (read the full paper; only the abstract was checked). This work differs in three ways: it retrains every minute on 60 minutes of live data, it sizes capacity from a measured equation and Prophet's upper bound, and it compares against a reactive baseline and plain Prophet on three traffic patterns, including cost and the cases where it does not help.");
   const hdr = (t) => ({ text: t, options: { bold: true, color: WHITE, fill: { color: NAVY } } });
   const me = (t) => ({ text: t, options: { bold: true, color: NAVY, fill: { color: AMBER_L } } });
   s.addTable([
@@ -265,13 +265,14 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     ["AWS target tracking", "Lambda PC", "Reactive: waits for load", "Nothing (rule)"],
     ["AWS scheduled scaling", "Lambda PC", "Manual schedule", "Nothing (set by hand)"],
     ["Guruge & Priyadarshana [5]", "Kubernetes", "Proactive: Prophet + LSTM", "Persistent cluster history"],
-    [me("This work"), me("Lambda PC"), me("Proactive: Prophet + 4 layers"), me("Self-generated live CloudWatch data")],
+    ["Kyrychenko et al. [11]", "Lambda PC", "Proactive: DeepAR, fixed steps", "Queue (SQS) metrics"],
+    [me("This work"), me("Lambda PC"), me("Proactive: Prophet + 4 layers"), me("Last 60 min of live traffic")],
   ], { x: M, y: 1.6, w: W - 2 * M, colW: [3.3, 2.0, 3.4, 3.43], fontSize: 18, color: INK, fontFace: "Calibri",
-       border: { type: "solid", color: "D5DCE3", pt: 1 }, rowH: 0.7, valign: "middle", margin: 0.1 });
-  card(s, M, 5.4, W - 2 * M, 1.2, ICE_L);
+       border: { type: "solid", color: "D5DCE3", pt: 1 }, rowH: 0.62, valign: "middle", margin: 0.1 });
+  card(s, M, 5.6, W - 2 * M, 1.15, ICE_L);
   T(s, [{ text: "Gap: ", options: { bold: true, color: NAVY } },
-        { text: "no published controller forecasts Provisioned Concurrency for Lambda, where there is no instance history and capacity takes ~84 s to become ready." }],
-    { x: M + 0.35, y: 5.4, w: W - 2 * M - 0.7, h: 1.2, fontSize: 19, valign: "middle" });
+        { text: "we found no study that tests Lambda forecasting against reactive scaling across different traffic patterns, showing both where it helps and what it costs." }],
+    { x: M + 0.35, y: 5.6, w: W - 2 * M - 0.7, h: 1.15, fontSize: 19, valign: "middle" });
 }
 
 // ---------------------------------------------------------------- 9 Methodology
@@ -349,11 +350,11 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 // ---------------------------------------------------------------- 11 Controller loop
 {
   const s = slide("Methodology", "Every minute: predict, then get ready",
-    "This answers the supervisor's two questions. Formula if asked: PC = ceil((a + b x req/s) x h), a and b from a linear fit of measured concurrency against request rate (R squared 0.86), h = 1.26 covering 95% of observed minutes (spiky: own fit, h = 1.44). Windowing: Prophet is refitted every minute on the newest 60 complete minutes; it never sees data newer than now minus three minutes, so nothing from the future leaks in. Thresholds: forecast requests per second are converted to environments with a linear fit of measured concurrency against request rate from warm-up runs, multiplied by a margin that covers 95% of observed minutes. Spiky traffic uses its own fit.");
+    "This answers the supervisor's two questions. The equation, for steady and seasonal traffic: PC = (0.17 + 0.053 x requests per second) x 1.26, rounded up. Worked example: 300 requests per second gives (0.17 + 15.9) x 1.26 = 20.2, so 21 environments. The 0.17 and 0.053 come from a straight-line fit of measured concurrency against request rate (R squared 0.86). The 1.26 margin covers 95 percent of the measured minutes. Spiky traffic: PC = (-1.91 + 0.090 x requests per second) x 1.44 (R squared 0.81). C2 and C3 use the same equation; C2 feeds in the average forecast, C3 the likely highest. Windowing: Prophet is refitted every minute on the newest 60 complete minutes; it never sees data newer than now minus three minutes, so nothing from the future leaks in. Thresholds: forecast requests per second are converted to environments with a linear fit of measured concurrency against request rate from warm-up runs, multiplied by a margin that covers 95% of observed minutes. Spiky traffic uses its own fit.");
   const steps = [
     ["Read", "the latest traffic numbers from AWS"],
     ["Learn", "retrain Prophet on the last 60 minutes"],
-    ["Predict", "traffic 6–9 minutes ahead"],
+    ["Predict", "traffic 2–5 minutes from now"],
     ["Convert", "requests → number of environments"],
     ["Set PC", "ask AWS to have them ready"],
   ];
@@ -369,16 +370,37 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   T(s, "What Prophet sees", { x: M + 0.3, y: 4.2, w: 5.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
   T(s, [
     { text: "Learns from the last 60 minutes only, retrained every minute", options: { bullet: true, breakLine: true } },
-    { text: "Looks 6–9 min ahead: AWS reports traffic ~3 min late, and new capacity takes ~2 min", options: { bullet: true, breakLine: true } },
+    { text: "Plans 2–5 min from now, because new capacity takes ~2 min; its newest data is ~4 min old", options: { bullet: true, breakLine: true } },
     { text: "Never uses data from the future (checked in code)", options: { bullet: true } },
   ], { x: M + 0.3, y: 4.7, w: 5.35, h: 1.9, fontSize: 16, paraSpaceAfter: 6 });
   card(s, 6.83, 4.05, 5.9, 2.65, WHITE, { line: "D5DCE3" });
   T(s, "From forecast to environments", { x: 7.13, y: 4.2, w: 5.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
+  T(s, "PC = (0.17 + 0.053 × req/s) × 1.26", { x: 7.13, y: 4.7, w: 5.35, h: 0.45, fontSize: 22, bold: true, color: AMBER_D });
   T(s, [
-    { text: "Measured in earlier runs how many environments each level of traffic needs", options: { bullet: true, breakLine: true } },
-    { text: "Plus a safety margin that covered 95% of the minutes measured", options: { bullet: true, breakLine: true } },
-    { text: "Spiky traffic gets its own, larger margin", options: { bullet: true } },
-  ], { x: 7.13, y: 4.7, w: 5.35, h: 1.9, fontSize: 16, paraSpaceAfter: 6 });
+    { text: "Example: 300 requests/s → 21 environments", options: { bullet: true, bold: true, breakLine: true } },
+    { text: "0.17 and 0.053: fitted to our own measurements", options: { bullet: true, breakLine: true } },
+    { text: "× 1.26: safety margin (spiky has its own values)", options: { bullet: true } },
+  ], { x: 7.13, y: 5.3, w: 5.35, h: 1.3, fontSize: 16, paraSpaceAfter: 5 });
+}
+
+// ---------------------------------------------------------------- 11b Evidence for the equation
+{
+  const s = slide("Methodology", "Where the equation comes from: 188 measured minutes",
+    "Each dot is one minute from two live runs on EC2 with no Provisioned Concurrency (16 and 18 October). Across is the request rate, up is the most environments Lambda used at once in that minute, both from CloudWatch. Why not a textbook formula? Little's law (request rate x duration) predicts about 1 environment, but CloudWatch measured 7 to 28, so I fitted the measurements instead. The solid line is a least-squares straight line, R squared 0.86. The dashed line multiplies it by 1.26, the value that puts 95 percent of these minutes under the line. Then I tested it on a third run it had never seen: it gave enough environments in 78 of 94 minutes, 83 percent, below the 95 percent target, because Lambda used more environments for the same traffic in that session. That is a limitation. The fit covers 80 to 400 requests per second; spiky traffic has its own fit, made the same way from 286 minutes.");
+  s.addImage({ path: path.join(__dirname, "chart_equation.png"), x: M, y: 1.45, w: 7.2, h: 4.9 });
+  const st = [
+    ["Measure", "Sent 80–400 requests/s and recorded how many environments Lambda used"],
+    ["Fit a line", "Best straight line through the dots: 0.17 + 0.053 × req/s (R² = 0.86)"],
+    ["Add a margin", "× 1.26, so 95% of the measured minutes are covered"],
+    ["Test on a new run", "Enough environments in 78 of 94 unseen minutes (83%)"],
+  ];
+  st.forEach(([h, b], i) => {
+    const y = 1.5 + i * 1.25, last = i === 3;
+    card(s, 8.1, y, 4.63, 1.1, last ? AMBER_L : ICE_L);
+    num(s, 8.3, y + 0.3, i + 1, last ? AMBER : NAVY, last ? NAVY : WHITE, 0.5);
+    T(s, h, { x: 9.0, y: y + 0.1, w: 3.6, h: 0.35, fontSize: 18, bold: true, color: NAVY });
+    T(s, b, { x: 9.0, y: y + 0.46, w: 3.65, h: 0.6, fontSize: 14, color: INK });
+  });
 }
 
 // ---------------------------------------------------------------- 12 Layers
@@ -389,7 +411,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     ["L1", "Extra clue: current load", "Also gives Prophet the number of busy environments, not just request counts", "Small effect"],
     ["L2", "Plan for the high end", "Prepare for the likely highest traffic, not the average guess", "Main gain"],
     ["L3", "Alarm on surprises", "If traffic is far from the forecast, raise capacity immediately", "Too late for short spikes"],
-    ["L4", "Forget outdated data", "When traffic changes for good, drop the older minutes and relearn", "Helps after changes"],
+    ["L4", "Forget outdated data", "When traffic changes for good, drop the older minutes and relearn", "No clear extra gain"],
   ];
   L.forEach(([k, h, b, r], i) => {
     const x = M + (i % 2) * 6.2, y = 1.5 + Math.floor(i / 2) * 2.65;
@@ -407,12 +429,12 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 // ---------------------------------------------------------------- 12b Why Prophet
 {
   const s = slide("Methodology", "Why Prophet? Compared with a simpler model",
-    "Supervisor question: with only 60 minutes of history, would a simpler statistical model do? I tested auto-ARIMA on exactly the same data and windows, choosing its settings automatically in every window. Error is measured 6 to 9 minutes ahead, because that is how far ahead each decision has to look. Steady: about equal. Spiky: both miss the spikes, about 53 percent error each; that is why the anomaly alarm (Layer 3) exists. Seasonal: ARIMA's error is almost three times Prophet's, because a short-memory model drifts back to the average and cannot see the next rise coming, while Prophet's repeating-pattern part carries the cycle forward. Also beaten: seasonal naive (copy the value one cycle ago), 29 percent more error than Prophet. Limitation: one run per pattern; seasonal ARIMA not tested because 60 minutes holds only two cycles.");
+    "Supervisor question: with only 60 minutes of history, would a simpler statistical model do? I tested auto-ARIMA on exactly the same data and windows, choosing its settings automatically in every window. Error is measured 6 to 9 minutes after the newest data, which is 2 to 5 minutes from the moment of the decision, because the newest data is about 4 minutes old. Steady: about equal. Spiky: both miss the spikes, about 53 percent error each; that is why the anomaly alarm (Layer 3) exists. Seasonal: ARIMA's error is almost three times Prophet's, because a short-memory model drifts back to the average and cannot see the next rise coming, while Prophet's repeating-pattern part carries the cycle forward. Also beaten: seasonal naive (copy the value one cycle ago), 29 percent more error than Prophet. Limitation: one run per pattern; seasonal ARIMA not tested because 60 minutes holds only two cycles.");
   s.addImage({ path: path.join(__dirname, "chart_forecasters.png"), x: M, y: 1.45, w: 7.4, h: 4.9 });
   T(s, "Same data and same 60-minute windows for both models. Lower is better.", { x: M, y: 6.4, w: 7.4, h: 0.4, fontSize: 12, color: MUTED });
   card(s, 8.4, 1.5, 4.33, 2.2, AMBER_L);
-  T(s, "3× less error", { x: 8.7, y: 1.6, w: 3.9, h: 0.9, fontSize: 40, bold: true, color: NAVY });
-  T(s, "than ARIMA on repeating (seasonal) traffic: 9% vs 26%", { x: 8.7, y: 2.55, w: 3.8, h: 1.0, fontSize: 17, color: INK });
+  T(s, "⅓ of the error", { x: 8.7, y: 1.6, w: 3.9, h: 0.9, fontSize: 40, bold: true, color: NAVY });
+  T(s, "of ARIMA on repeating (seasonal) traffic: 9% vs 26%", { x: 8.7, y: 2.55, w: 3.8, h: 1.0, fontSize: 17, color: INK });
   card(s, 8.4, 3.95, 4.33, 2.4, ICE_L);
   T(s, "Why", { x: 8.7, y: 4.1, w: 3.8, h: 0.4, fontSize: 19, bold: true, color: NAVY });
   T(s, "ARIMA only remembers the last few minutes, so it cannot see the next rise coming. Prophet learns the repeating pattern.",
@@ -423,7 +445,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 {
   const tr = JSON.parse(fs.readFileSync(path.join(__dirname, "traffic.json")));
   const s = slide("Methodology", "Research data: self-generated, live traffic",
-    "There is no public dataset for this problem, so all data is generated: Locust on EC2 drives the function and CloudWatch records it. The chart shows the three traffic patterns as measured in the C1 runs. Why three patterns: [9] (Shahrad et al., Azure Functions trace) reports roughly constant, bursty and periodic invocation patterns; confirm this after reading the paper. Every pattern also has 10 percent noise and 20 percent drift. The first 63 minutes are a warm-up with no PC in any condition: Prophet needs 60 minutes of data, and it gives a within-run control.");
+    "Public traces such as Azure's record invocations but not how Lambda's concurrency and Provisioned Concurrency respond, so all data is generated: Locust on EC2 drives the function and CloudWatch records it. The chart shows the three traffic patterns as measured in the C1 runs. Why three patterns: [9] (Azure Functions) reports a constant baseline of about half of all invocations plus clear daily and weekly patterns. [10] (Alibaba Cloud) shows a gaming application jumping from 22 to 485 requests per second. The spikes here are milder: 5 times the base. Every pattern also has 10 percent noise and 20 percent drift. The first 63 minutes are a warm-up with no PC in any condition: Prophet needs 60 minutes of data, and it gives a within-run control.");
   s.addImage({ path: path.join(__dirname, "chart_traffic.png"), x: M, y: 1.45, w: 7.7, h: 4.9 });
   T(s, "Measured request rate in the C1 runs (CloudWatch, per minute). Minutes 0–63: warm-up, no PC in any condition.",
     { x: M, y: 6.4, w: 7.7, h: 0.5, fontSize: 12, color: MUTED });
@@ -431,7 +453,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     ["155 min", "per run; controller in charge minutes 65–155"],
     ["1.2–1.9 M", "requests per run in the controller period"],
     ["Seed 7", "identical traffic in C1, C2, C3 (spiky also seed 9)"],
-    ["3 patterns", "steady, bursty and daily-cycle shapes seen in real serverless traffic [9]"],
+    ["3 patterns", "seen in real serverless traffic: steady and daily cycles [9], sudden spikes [10]"],
   ];
   facts.forEach(([b, t], i) => {
     const y = 1.5 + i * 1.22;
@@ -489,10 +511,10 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 
 // ---------------------------------------------------------------- 16 Results: cold starts
 {
-  const s = slide("Experiments and results", "When traffic spikes, C3 roughly halves cold starts",
+  const s = slide("Experiments and results", "When traffic spikes, C3 cuts cold starts by 32–55%",
     "Spiky seed 7: C1 386, C2 406, C3 206, all over minutes 65 to 155. C2 is no better than reactive: the point forecast smooths over short spikes. A repeat reactive run on seed 7 had 304, so against that run the cut is 32 percent; both reactive runs are reported. On a second seed C3 cut 119 to 53. Excluding the handover spike at minute 65, which no condition could cover, seed 7 goes 310 to 129. Steady and seasonal had almost nothing to fix.");
   s.addImage({ path: path.join(__dirname, "chart_cold.png"), x: M, y: 1.45, w: 6.6, h: 4.9 });
-  const st = [["−47%", "cold starts, spiky traffic\n(386 → 206)"], ["−55%", "on a second, different\nspiky traffic run (119 → 53)"]];
+  const st = [["−47%", "cold starts (386 → 206)\nRepeat C1 run (304): −32%"], ["−55%", "on a second, different\nspiky traffic run (119 → 53)"]];
   st.forEach(([b, t], i) => {
     const y = 1.5 + i * 1.75;
     card(s, 7.6, y, 5.13, 1.55, AMBER_L);
@@ -584,7 +606,7 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   const p = [
     ["Preparing early pays off only for sudden bursts", "Lambda already copes with smooth traffic. The gains came when spikes followed quiet gaps."],
     ["The average guess is not enough", "Plain Prophet (C2) averages over short spikes, so it never prepared enough for them."],
-    ["Cold starts are rare but painful", "Only 0.02% of requests, all at the start of spikes. That is exactly where C3 helps."],
+    ["Cold starts are rare but painful", "Only 0.02% of requests, mostly at the start of spikes. That is where C3 helps."],
     ["You cannot react fast enough, only predict", "AWS reports traffic 3 min late and capacity takes ~2 min, longer than a spike lasts."],
   ];
   p.forEach(([h, b], i) => {
@@ -616,13 +638,13 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   T(s, "Limitations", { x: 7.3, y: 1.6, w: 5.2, h: 0.45, fontSize: 19, bold: true, color: NAVY });
   T(s, [
     { text: "One run per cell (spiky: two seeds, C1 seed 7 twice)", options: { bullet: true, breakLine: true } },
-    { text: "Session noise: P95 in spikes varies ~40 ms", options: { bullet: true, breakLine: true } },
+    { text: "Not yet tested against a fixed level of ~100 PC", options: { bullet: true, breakLine: true } },
     { text: "Test function with simulated 3 s init, synthetic traffic", options: { bullet: true } },
   ], { x: 7.3, y: 2.1, w: 5.2, h: 1.6, fontSize: 16, paraSpaceAfter: 6 });
   card(s, 7.0, 4.05, 5.73, 2.55, NAVY);
   T(s, "Next", { x: 7.3, y: 4.2, w: 5.2, h: 0.45, fontSize: 19, bold: true, color: AMBER });
   T(s, [
-    { text: "Repeat runs per cell to size session noise", options: { bullet: true, breakLine: true } },
+    { text: "Fixed-PC comparison run, then repeat runs", options: { bullet: true, breakLine: true } },
     { text: "Real application (snip-infra)", options: { bullet: true, breakLine: true } },
     { text: "Future work: Cloud Run, Azure Functions", options: { bullet: true } },
   ], { x: 7.3, y: 4.7, w: 5.2, h: 1.8, fontSize: 16, color: WHITE, paraSpaceAfter: 6 });
@@ -641,10 +663,13 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
     "[6] Joshi et al., [complete from bibliography].",
     "[7] S. J. Taylor and B. Letham, “Forecasting at scale,” The American Statistician, vol. 72, no. 1, pp. 37–45, 2018.",
     "[8] Rossi et al., [complete from bibliography].",
-    "[9] M. Shahrad et al., “Serverless in the wild: Characterizing and optimizing the serverless workload at a large cloud provider,” USENIX ATC, 2020. [confirm after reading]",
+    "[9] M. Shahrad et al., “Serverless in the wild: Characterizing and optimizing the serverless workload at a large cloud provider,” USENIX ATC, 2020.",
+    "[10] A. Wang et al., “FaaSNet: Scalable and fast provisioning of custom serverless container runtimes at Alibaba Cloud Function Compute,” USENIX ATC, 2021.",
+    "[11] O. Kyrychenko, S. Ostapov, and O. L. Kyrychenko, “Predictive autoscaling in AWS serverless by means of machine learning and SQS metrics,” CEUR Workshop Proc., vol. 3963, 2025.",
+    "[12] Saravana Kumar and Selvakumara Samy, “Cold start prediction and provisioning optimization in serverless computing using deep learning,” Concurrency Comput. Pract. Exp., vol. 37, no. 4–5, 2025.",
   ];
   T(s, refs.map((r, i) => ({ text: r, options: { breakLine: i < refs.length - 1 } })),
-    { x: M, y: 1.5, w: W - 2 * M, h: 5.3, fontSize: 15, paraSpaceAfter: 7 });
+    { x: M, y: 1.5, w: W - 2 * M, h: 5.4, fontSize: 14, paraSpaceAfter: 5 });
 }
 
 // ---------------------------------------------------------------- 24 Thanks
@@ -659,6 +684,36 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
   }
   s.addNotes("Likely questions: Doesn't AWS already do predictive scaling for Lambda? (Target tracking is reactive; scheduled scaling is manual and does not learn.) Why is C3 75% more expensive? Why did P95 get worse inside spikes? (It did not: a repeat C1 run with no PC gave 104 ms, same as C3; the first C1 run was low by chance.) Why Locust, not k6?");
 }
+
+// ---------------------------------------------------------------- Backup: why these choices
+function whySlide(title, notes, rows) {
+  const s = slide("Backup", title, notes);
+  const tag = { Tested: GREEN, Measured: GREEN, Published: NAVY, Convention: AMBER_D, Assumption: RED };
+  const hdr = (t) => ({ text: t, options: { bold: true, color: WHITE, fill: { color: NAVY } } });
+  s.addTable([[hdr("Choice"), hdr("Why"), hdr("Evidence"), hdr("Type")],
+    ...rows.map(([c, w, e, t]) => [{ text: c, options: { bold: true, color: NAVY } }, w, e, { text: t, options: { bold: true, color: tag[t] } }])],
+    { x: M, y: 1.4, w: W - 2 * M, colW: [2.35, 3.6, 4.78, 1.4], fontSize: 14, color: INK, fontFace: "Calibri",
+      border: { type: "solid", color: "D5DCE3", pt: 1 }, rowH: 0.6, valign: "middle", margin: 0.07 });
+}
+whySlide("Backup: why these forecasting choices?",
+  "For questions only. Window, band and cold-start limit were checked offline on recorded runs after they were chosen (src/evaluation/design_checks.py). Convention means a standard value that was not tuned. Full list: docs/DESIGN_DECISIONS.md.", [
+  ["Prophet", "Learns repeating patterns; gives a likely highest value", "Seasonal error 9% vs 26% for ARIMA; about equal on steady and spiky", "Tested"],
+  ["Last 60 minutes", "Enough history without delaying the start", "Spiky error at 30 / 45 / 60 / 90 min: 86 / 72 / 60 / 57%", "Tested"],
+  ["Retrain every minute", "AWS reports Lambda traffic once a minute", "CloudWatch's one-minute data", "Measured"],
+  ["Plan 2–5 min ahead", "New capacity needs time to get ready", "84 s measured, rounded up to 2 min", "Measured"],
+  ["95% upper bound", "More spikes covered, for more capacity", "Covers 9 of 14 spike minutes; 80%: 4, 99%: 13 with 10% more PC", "Tested"],
+  ["Alarm at 2σ", "Flags roughly the most unusual 5%", "Standard statistical rule; not tuned", "Convention"],
+]);
+whySlide("Backup: why these experiment choices?",
+  "For questions only. Be open about the assumptions: they are the same for C1, C2 and C3, so the comparison stays fair, but the absolute numbers depend on them.", [
+  ["Three patterns", "They occur in real serverless traffic", "Azure [9]: steady and daily; Alibaba [10]: spikes", "Published"],
+  ["Cold start = over 1 s", "Normal replies take under 0.1 s, cold starts ~3 s", "Any limit from 0.75 to 2.5 s gives 561–575 cold starts", "Tested"],
+  ["At most 120 PC", "Limits cost without limiting normal demand", "Highest warm minute measured: 112 environments", "Measured"],
+  ["155-minute runs", "Warm-up, then three full 30-minute cycles", "95-minute runs held only one rise to compare", "Measured"],
+  ["Baseline C1", "What a Lambda user gets by default", "Plain on-demand scaling, no target tracking", "Assumption"],
+  ["3 s start-up", "Stands in for a slow-starting function", "Simulated in the test function, not a real app", "Assumption"],
+  ["10% noise, 20% growth", "Stops traffic repeating exactly", "Without it, copying the last cycle beat Prophet", "Assumption"],
+]);
 
 (async () => {
   const out = path.join(__dirname, "PP2_deck.pptx");

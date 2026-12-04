@@ -1,0 +1,160 @@
+{
+  "window_error_pct": {
+    "steady": {
+      "30": 8.6,
+      "45": 7.1,
+      "60": 6.7,
+      "90": 6.3
+    },
+    "spiky": {
+      "30": 85.5,
+      "45": 71.9,
+      "60": 60.2,
+      "90": 57.1
+    },
+    "seasonal": {
+      "30": 17.0,
+      "45": 9.5,
+      "60": 8.3,
+      "90": 7.9
+    }
+  },
+  "band": {
+    "steady": {
+      "0.8": {
+        "mean_pc": 17.8,
+        "covered_pct": 34.9,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      },
+      "0.9": {
+        "mean_pc": 18.2,
+        "covered_pct": 37.2,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      },
+      "0.95": {
+        "mean_pc": 18.6,
+        "covered_pct": 44.2,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      },
+      "0.99": {
+        "mean_pc": 19.4,
+        "covered_pct": 51.2,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      }
+    },
+    "spiky": {
+      "0.8": {
+        "mean_pc": 86.4,
+        "covered_pct": 88.1,
+        "spike_minutes": 14,
+        "spike_covered": 4
+      },
+      "0.9": {
+        "mean_pc": 98.9,
+        "covered_pct": 91.7,
+        "spike_minutes": 14,
+        "spike_covered": 7
+      },
+      "0.95": {
+        "mean_pc": 107.5,
+        "covered_pct": 94.0,
+        "spike_minutes": 14,
+        "spike_covered": 9
+      },
+      "0.99": {
+        "mean_pc": 118.5,
+        "covered_pct": 98.8,
+        "spike_minutes": 14,
+        "spike_covered": 13
+      }
+    },
+    "seasonal": {
+      "0.8": {
+        "mean_pc": 18.2,
+        "covered_pct": 74.4,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      },
+      "0.9": {
+        "mean_pc": 18.7,
+        "covered_pct": 75.6,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      },
+      "0.95": {
+        "mean_pc": 19.2,
+        "covered_pct": 77.9,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      },
+      "0.99": {
+        "mean_pc": 20.2,
+        "covered_pct": 81.4,
+        "spike_minutes": 0,
+        "spike_covered": 0
+      }
+    }
+  },
+  "responses_above_ms": {
+    "500": 1264,
+    "750": 575,
+    "1000": 566,
+    "1500": 561,
+    "2000": 561,
+    "2500": 561
+  },
+  "constant_pc": {
+    "20261128-1703_steady_c3v3_apply": {
+      "c3_mean_pc": 18.9,
+      "c3_min": 18,
+      "c3_max": 20,
+      "peak_concurrency": 25,
+      "minutes": 88,
+      "spike_minutes": 0,
+      "c3_covered": 36,
+      "constant_covered": 37,
+      "c3_spike_covered": 0,
+      "constant_spike_covered": 0
+    },
+    "20261130-0459_seasonal_c3v3_apply": {
+      "c3_mean_pc": 19.2,
+      "c3_min": 10,
+      "c3_max": 27,
+      "peak_concurrency": 34,
+      "minutes": 88,
+      "spike_minutes": 0,
+      "c3_covered": 66,
+      "constant_covered": 51,
+      "c3_spike_covered": 0,
+      "constant_spike_covered": 0
+    },
+    "20261117-0622_spiky_c3v3_apply": {
+      "c3_mean_pc": 101.9,
+      "c3_min": 59,
+      "c3_max": 120,
+      "peak_concurrency": 86,
+      "minutes": 88,
+      "spike_minutes": 15,
+      "c3_covered": 88,
+      "constant_covered": 88,
+      "c3_spike_covered": 15,
+      "constant_spike_covered": 15
+    },
+    "20261112-1408_spiky_c3v3_apply": {
+      "c3_mean_pc": 103.8,
+      "c3_min": 57,
+      "c3_max": 120,
+      "peak_concurrency": 90,
+      "minutes": 88,
+      "spike_minutes": 22,
+      "c3_covered": 88,
+      "constant_covered": 88,
+      "c3_spike_covered": 22,
+      "constant_spike_covered": 22
+    }
+  }
+}

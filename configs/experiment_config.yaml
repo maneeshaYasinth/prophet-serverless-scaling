@@ -47,7 +47,8 @@ controller:
 
 forecasting:
   lead_time_minutes: 10         # how far ahead Prophet forecasts before a scaling action
-  confidence_interval: 0.95      # Prophet's default; controls yhat_lower/yhat_upper width
+  confidence_interval: 0.95      # controls yhat_lower/yhat_upper width (Prophet's own default is 0.80);
+                                 # alternatives compared in src/evaluation/design_checks.py
   zscore_anomaly_threshold: 2.0  # layer 3: emergency override trigger
   zscore_window_minutes: 30      # layer 3: recent one-step-ahead residuals that define "normal" error;
                                  # half the training window, so it follows drift but holds ~30 points
@@ -175,6 +176,22 @@ demo:
   live_pc_poll_seconds: 5        # live: PC status refresh (get_provisioned_concurrency_config)
   live_cloudwatch_poll_seconds: 60   # live: CloudWatch refresh (1-min metrics, ~3 min late)
   live_window_minutes: 60        # live: how much CloudWatch history to show
+
+design_checks:
+  # src/evaluation/design_checks.py: alternatives to the chosen settings, replayed offline on recorded runs
+  windows_minutes: [30, 45, 60, 90]          # forecasting.rolling.training_window_minutes
+  interval_widths: [0.80, 0.90, 0.95, 0.99]  # forecasting.confidence_interval
+  felt_thresholds_ms: [500, 750, 1000, 1500, 2000, 2500]   # evaluation.felt_cold_start_ms
+  series:                                    # one recorded run per pattern (traffic does not depend on condition)
+    steady: data/processed/steady_c1_seed7_ec2_run1.csv
+    spiky: data/processed/spiky_c1_ec2_run2.csv
+    seasonal: data/processed/seasonal_c3v3_seed7_apply_ec2_run1.csv
+  threshold_run: 20261104-0439_spiky_c1_traffic
+  controller_runs:                           # C3 v3: allocated PC against a constant PC of the same mean
+    - 20261128-1703_steady_c3v3_apply
+    - 20261130-0459_seasonal_c3v3_apply
+    - 20261117-0622_spiky_c3v3_apply
+    - 20261112-1408_spiky_c3v3_apply
 
 metrics:
   - p95_latency_ms

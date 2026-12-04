@@ -2280,3 +2280,19 @@ resolved; details are in the run entries named.
     84.2; seed 5 -> 70.0, 79.3, 83.0; seed 2 -> 73.5, 83.5, 84.1. Seed 7 at 90 min has none.
   - Dashboard: badge none -> IN_PROGRESS -> READY in < 2 min, matching the 84 s scale-up;
     "PC in use" tracked peak concurrency exactly (e.g. 16 = 16 at 18:27).
+
+### Analysis: 2026-12-04-1 (do the chosen settings hold up? offline, no AWS run)
+- Why: back every design choice for PP2. Full list with sources: `docs/DESIGN_DECISIONS.md`.
+- Method: `python -m src.evaluation.design_checks` (settings in `design_checks`), replayed on recorded runs;
+  output `results/analysis/design_checks.json`. These checks were made after the settings were chosen.
+- Results:
+  - Window 30/45/60/90 min, error at the decision's steps: spiky 86/72/60/57%, seasonal 17/9.5/8.3/7.9%,
+    steady 8.6/7.1/6.7/6.3%. 60 min is reasonable; 90 is slightly better but starts 30 min later.
+  - Band 80/90/95/99% on spiky: 4/7/9/13 of 14 spike minutes covered, mean PC 86/99/108/119. 99% looks better
+    for 10% more PC; not tested live. `confidence_interval` comment corrected: 95% is not Prophet's default (80%).
+  - Felt cold-start limit: 750-2500 ms gives 575-561, so 1 s is not a sensitive choice.
+  - **Constant PC with C3's mean covers as many minutes as C3 on spiky traffic** (88 of 88 for both, seeds 7 and 9),
+    worse on seasonal (51 vs 66 of 88), equal on steady (37 vs 36). Coverage is not a cold-start count (Known issue
+    17), so the live fixed-PC run is still needed, and now matters more.
+- Literature: the gap "no published controller forecasts PC for Lambda" is wrong (Kyrychenko et al. 2025; Saravana
+  Kumar and Samy 2025). PP2 deck corrected; the proposal and thesis wording still need it.

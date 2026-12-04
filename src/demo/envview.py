@@ -14,9 +14,10 @@ One box = one execution environment (peak in the minute, from data.environment_s
                                        existed: a cold start (~3 s init)
 
 Requests (dots) go to PC boxes in the measured PC-invocation share, the rest to on-demand
-boxes; a dot that lands on a new (red) box waits there, which is the cold start the user feels.
-The dot rate is scaled from requests/min so busier minutes look busier; it is illustrative,
-the numbers in the header are the measured ones.
+boxes that are ready. A new (red) box takes ~3 s to start; a white dot held inside it is a request
+waiting for it, the cold start the user feels. One box holds a waiting request per measured felt
+cold start (at most one each); then it turns warm. The start-up replays every few seconds so it can
+be talked through. Dot rate and start order are illustrative; the numbers in the text are measured.
 """
 
 import json
@@ -38,19 +39,21 @@ _TEMPLATE = r"""
   .hd{display:flex;justify-content:space-between;align-items:baseline;padding:2px 4px 4px}
   .t{font-weight:700;font-size:16px;color:__NAVY__}
   .s{font-size:13px;color:__MUTED__}
+  .w{font-size:14px;font-weight:700;padding:0 4px 4px;height:20px}
   canvas{display:block;width:100%}
   .lg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:__MUTED__;padding:4px}
   .lg span{display:inline-flex;align-items:center;gap:5px}
   .sw{width:12px;height:12px;border-radius:2px;display:inline-block;box-sizing:border-box}
 </style></head><body>
 <div class="hd"><span class="t">__TITLE__</span><span class="s" id="sub"></span></div>
+<div class="w" id="wait"></div>
 <canvas id="c"></canvas>
 <div class="lg">
   <span><i class="sw" style="background:__AMBER__"></i>PC, serving</span>
   <span><i class="sw" style="border:2px solid __AMBER__"></i>PC, idle (paid)</span>
   <span><i class="sw" style="border:2px dashed __AMBER__"></i>PC being created (~84 s)</span>
   <span><i class="sw" style="background:__NAVY__"></i>On-demand, warm</span>
-  <span><i class="sw" style="background:__RED__"></i>On-demand, new = cold start</span>
+  <span><i class="sw" style="background:__RED__"></i>New, starting (~3 s) = cold start; white dot = request waiting</span>
 </div>
 <script>
 const S = __STATE__;
@@ -59,6 +62,15 @@ const cv = document.getElementById("c"), cx = cv.getContext("2d");
 const fmt = n => n.toLocaleString("en-US");
 document.getElementById("sub").textContent =
   `minute ${S.minute} · ${fmt(S.requests)} requests · ${S.felt} felt cold starts`;
+
+const wt = document.getElementById("wait");
+wt.textContent = S.felt ? `${fmt(S.felt)} requests waited more than 1 s for a response` : "No request waited more than 1 s";
+wt.style.color = S.felt ? C.red : "__GREEN__";
+
+const INIT = 3, FLY = 0.6, CYCLE = 8;      // s: environment start-up, request flight, replay interval
+let cyc = 0, t0 = performance.now();
+const startAt = b => b.ph * 1.5, readyAt = b => startAt(b) + FLY + INIT;
+const ready = b => b.k !== "new" || cyc >= readyAt(b);
 
 let W, H, boxes = [], src, dpr = window.devicePixelRatio || 1;
 const BOX = 15, GAP = 4, LEFT = 120, HEAD = 22;
@@ -83,6 +95,9 @@ function layout() {
   y += HEAD + 8;
   zones.push({label: `On-demand: ${S.od_warm + S.od_new} environments, ${S.od_new} created this minute`, y: y - 6});
   y += od.length ? zone(od, LEFT, y, w) : 18;
+  // one waiting request per measured felt cold start, at most one per new environment
+  boxes.filter(b => b.k === "new").forEach((b, i) => { b.waits = i < S.felt; });
+  dots = [];
   H = y + 6;
   cv.style.height = H + "px"; cv.width = W * dpr; cv.height = H * dpr;
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -96,16 +111,15 @@ const pcShare = S.pc_share;
 let dots = [], acc = 0, last = performance.now();
 function pick() {
   const toPC = Math.random() < pcShare;
-  const pool = boxes.filter(b => toPC ? b.k === "busy" : (b.k === "warm" || b.k === "new"));
-  const alt = boxes.filter(b => b.k === "busy" || b.k === "warm" || b.k === "new");
+  const pool = boxes.filter(b => toPC ? b.k === "busy" : (b.k === "warm" || (b.k === "new" && ready(b))));
+  const alt = boxes.filter(b => b.k === "busy" || b.k === "warm" || (b.k === "new" && ready(b)));
   const p = pool.length ? pool : alt;
   if (!p.length) return null;
-  // a cold-start box takes a request in proportion to its share of on-demand boxes
   return p[Math.floor(Math.random() * p.length)];
 }
 function spawn() {
   const b = pick(); if (!b) return;
-  dots.push({b, t: 0, dur: 0.55 + Math.random() * 0.25, wait: b.k === "new" ? 1.1 : 0,
+  dots.push({b, t: 0, dur: 0.55 + Math.random() * 0.25, wait: 0,
              y0: src.y + (Math.random() - 0.5) * 30});
 }
 function drawBox(b, now) {
@@ -120,17 +134,27 @@ function drawBox(b, now) {
     cx.fillStyle = C.amber + "88"; cx.fillRect(x + 2, y + BOX - 2 - (BOX - 4) * f, BOX - 4, (BOX - 4) * f);
   }
   else if (b.k === "warm") { cx.fillStyle = C.navy; cx.fill(); }
-  else if (b.k === "new") {
-    const p = 0.75 + 0.25 * Math.sin(now / 160 + b.ph * 6.28);   // own phase per box
-    cx.fillStyle = C.red; cx.globalAlpha = p; cx.fill(); cx.globalAlpha = 1;
+  else if (b.k === "new" && ready(b)) { cx.fillStyle = C.navy; cx.fill(); }   // started: now warm
+  else if (b.k === "new") {                                      // starting: fills up over ~3 s
+    cx.strokeStyle = C.red; cx.stroke();
+    const f = Math.max(0, Math.min(1, (cyc - startAt(b)) / (FLY + INIT)));
+    cx.globalAlpha = 0.35; cx.fillStyle = C.red; cx.fill(); cx.globalAlpha = 1;
+    cx.fillRect(x + 1, y + BOX - 1 - (BOX - 2) * f, BOX - 2, (BOX - 2) * f);
   }
   if (b.hit > 0) {                                               // flash when a request lands
     cx.beginPath(); cx.roundRect(x - 2, y - 2, BOX + 4, BOX + 4, r + 1);
-    cx.strokeStyle = b.k === "new" ? C.red : "__GREEN__"; cx.globalAlpha = b.hit; cx.stroke(); cx.globalAlpha = 1;
+    cx.strokeStyle = "__GREEN__"; cx.globalAlpha = b.hit; cx.stroke(); cx.globalAlpha = 1;
   }
 }
 function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if ((now - t0) / 1000 >= CYCLE) { t0 = now; dots = dots.filter(d => !d.wait); boxes.forEach(b => { b.sent = false; }); }
+  cyc = (now - t0) / 1000;
+  boxes.forEach(b => {                                           // the request that triggered this environment
+    if (b.waits && !b.sent && cyc >= startAt(b)) {
+      b.sent = true; dots.push({b, t: 0, dur: FLY, wait: INIT, y0: src.y});
+    }
+  });
   acc += rate * dt; while (acc >= 1) { spawn(); acc -= 1; }
   cx.clearRect(0, 0, W, H);
   // source
@@ -151,8 +175,8 @@ function frame(now) {
     if (f >= 1 && d.t >= d.dur + d.wait) { d.b.hit = 1; return false; }
     const x = src.x + 22 + (tx - src.x - 22) * e, y = d.y0 + (ty - d.y0) * e;
     const waiting = f >= 1 && d.wait > 0;
-    cx.beginPath(); cx.arc(x, y, waiting ? 4 : 3, 0, 7);
-    cx.fillStyle = d.b.k === "new" ? C.red : (d.b.k === "busy" ? "__DOT_PC__" : C.ice);
+    cx.beginPath(); cx.arc(x, y, 3, 0, 7);
+    cx.fillStyle = waiting ? "#fff" : d.wait ? C.red : (d.b.k === "busy" ? "__DOT_PC__" : C.ice);
     cx.fill();
     return true;
   });
@@ -171,7 +195,7 @@ def height(state: dict, width_px: int = 620) -> int:
     rows = lambda n: max(1, -(-n // cols))  # noqa: E731
     pc = state["pc_busy"] + state["pc_idle"] + state["creating"]
     od = state["od_warm"] + state["od_new"]
-    return 22 + rows(pc) * 19 + 30 + rows(od) * 19 + 6 + 30 + 46
+    return 22 + rows(pc) * 19 + 30 + rows(od) * 19 + 6 + 30 + 46 + 44
 
 
 def html(state: dict, title: str, dark: bool = False) -> str:

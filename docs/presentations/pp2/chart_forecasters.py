@@ -31,7 +31,7 @@ for bars in (b1, b2):
         ax.text(b.get_x() + b.get_width() / 2, b.get_height() + 1, f"{b.get_height():.0f}%", ha="center",
                 va="bottom", fontsize=14, color="#1F2933")
 ax.set_xticks(list(x), df.pattern, fontsize=16)
-ax.set_ylabel("Forecast error, 6–9 min ahead (% of traffic)")
+ax.set_ylabel("Forecast error (% of traffic)")
 ax.set_ylim(0, df[["prophet", "arima"]].max().max() * 1.18)
 ax.spines[["top", "right"]].set_visible(False)
 ax.yaxis.grid(True, color=GRID, lw=0.8)

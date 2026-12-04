@@ -308,43 +308,10 @@ const chartText = { catAxisLabelColor: MUTED, valAxisLabelColor: MUTED, catAxisL
 // ---------------------------------------------------------------- 10 Research method: architecture
 {
   const s = slide("Methodology", "Research method: system architecture",
-    "Everything runs in ap-south-1. The EC2 instance runs the Locust load generator and the controller. Locust invokes the function with signed boto3 calls. CloudWatch publishes Lambda metrics about three minutes late. The controller reads them every minute, forecasts, and sets Provisioned Concurrency through the Lambda API. Request logs and decision logs go to S3 and are analysed on the laptop.");
-  card(s, M, 1.5, 4.6, 4.4, GREY_L, { line: "C9D2DC" });
-  T(s, "EC2 · c7i-flex.large (ap-south-1)", { x: M + 0.25, y: 1.62, w: 4.2, h: 0.4, fontSize: 15, bold: true, color: SLATE });
-  card(s, M + 0.3, 2.15, 4.0, 1.4, WHITE, { line: NAVY });
-  T(s, "Locust load generator", { x: M + 0.5, y: 2.25, w: 3.6, h: 0.45, fontSize: 19, bold: true, color: NAVY });
-  T(s, "steady · spiky · seasonal, seeded", { x: M + 0.5, y: 2.7, w: 3.6, h: 0.7, fontSize: 15, color: MUTED });
-  card(s, M + 0.3, 3.85, 4.0, 1.75, AMBER_L, { line: AMBER });
-  T(s, "Controller (every minute)", { x: M + 0.5, y: 3.95, w: 3.6, h: 0.45, fontSize: 19, bold: true, color: NAVY });
-  T(s, "C1: none · C2: Prophet yhat · C3: Prophet + 4 layers", { x: M + 0.5, y: 4.4, w: 3.6, h: 1.1, fontSize: 15, color: INK });
-  // Lambda
-  card(s, 6.6, 1.5, 2.9, 1.6, NAVY);
-  T(s, "AWS Lambda", { x: 6.8, y: 1.62, w: 2.5, h: 0.45, fontSize: 19, bold: true, color: WHITE });
-  T(s, "sandbox-lambda · alias prod · 128 MB", { x: 6.8, y: 2.08, w: 2.5, h: 0.9, fontSize: 14, color: ICE });
-  // CloudWatch
-  card(s, 10.1, 1.5, 2.63, 1.6, ICE_L, { line: ICE });
-  T(s, "CloudWatch", { x: 10.3, y: 1.62, w: 2.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
-  T(s, "Invocations, concurrency, PC metrics (~3 min late)", { x: 10.3, y: 2.08, w: 2.3, h: 0.95, fontSize: 14, color: MUTED });
-  // PC
-  card(s, 6.6, 4.0, 2.9, 1.5, AMBER);
-  T(s, "Provisioned Concurrency", { x: 6.8, y: 4.1, w: 2.5, h: 0.75, fontSize: 18, bold: true, color: NAVY });
-  T(s, "ready ~84 s after a raise", { x: 6.8, y: 4.85, w: 2.5, h: 0.5, fontSize: 14, color: NAVY });
-  // S3 + analysis
-  card(s, 10.1, 4.0, 2.63, 1.5, GREY_L, { line: "C9D2DC" });
-  T(s, "S3 → analysis", { x: 10.3, y: 4.1, w: 2.3, h: 0.45, fontSize: 19, bold: true, color: NAVY });
-  T(s, "request + decision logs, dashboard", { x: 10.3, y: 4.55, w: 2.3, h: 0.8, fontSize: 14, color: MUTED });
-  arrow(s, M + 4.3, 2.55, 6.6, 2.55, NAVY, "invoke (IAM-signed)");
-  arrow(s, 9.5, 2.3, 10.1, 2.3, NAVY);
-  s.addShape(pres.shapes.LINE, { x: 11.4, y: 3.1, w: 0.001, h: 0.45, line: { color: NAVY, width: 2 } });
-  s.addShape(pres.shapes.LINE, { x: M + 4.3, y: 3.55, w: 11.4 - (M + 4.3), h: 0.001, line: { color: NAVY, width: 2 } });
-  arrow(s, M + 4.3, 3.55, M + 4.3, 3.85, NAVY);
-  T(s, "read every minute", { x: 8.0, y: 3.15, w: 2.2, h: 0.36, fontSize: 13, color: MUTED, align: "center" });
-  arrow(s, M + 4.3, 4.75, 6.6, 4.75, AMBER_D, "set PC");
-  arrow(s, 8.05, 4.0, 8.05, 3.1, AMBER_D);
-  s.addShape(pres.shapes.LINE, { x: M + 2.3, y: 5.9, w: 0.001, h: 0.45, line: { color: SLATE, width: 2 } });
-  s.addShape(pres.shapes.LINE, { x: M + 2.3, y: 6.35, w: 11.4 - (M + 2.3), h: 0.001, line: { color: SLATE, width: 2 } });
-  arrow(s, 11.4, 6.35, 11.4, 5.5, SLATE);
-  T(s, "logs", { x: 8.0, y: 6.38, w: 1.5, h: 0.32, fontSize: 13, color: MUTED, align: "center" });
+    "Follow the numbers 1 to 5. In C1 the controller is off, so step 4 never happens. Everything runs in ap-south-1. The EC2 instance runs the Locust load generator and the controller. Locust invokes the function with signed boto3 calls. CloudWatch publishes Lambda metrics about three minutes late. The controller reads them every minute, forecasts, and sets Provisioned Concurrency through the Lambda API. Request logs and decision logs go to S3 and are analysed on the laptop.");
+  // Editable source: docs/architecture/system_architecture.drawio
+  s.addImage({ path: path.join(__dirname, "../../architecture/system_architecture.png"), x: M, y: 1.45, w: W - 2 * M, h: (W - 2 * M) * 1394 / 3192,
+    altText: "System architecture: Locust on EC2 sends requests to AWS Lambda; CloudWatch collects metrics; the Prophet controller reads them every minute and sets Provisioned Concurrency; logs go to S3." });
 }
 
 // ---------------------------------------------------------------- 11 Controller loop

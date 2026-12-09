@@ -1,0 +1,8 @@
+pattern,condition,run,c1_run,felt_cold_starts_c1,felt_cold_starts,felt_per_m_c1,felt_per_m,avoided_per_m,extra_usd_per_m,break_even_usd_per_cold_start,example_extra_cost_usd,example_cold_starts_avoided,example_loss_avoided_usd,example_net_saving_usd,example_benefit_cost_ratio
+steady,c2,20261128-1014_steady_c2_apply,20261128-0723_steady_c1_traffic,1,0,0.81,0.0,0.81,0.0356,0.04414,3.56,81.0,0.81,-2.75,0.2275
+steady,c3,20261128-1703_steady_c3v3_apply,20261128-0723_steady_c1_traffic,1,0,0.81,0.0,0.81,0.0417,0.0517,4.17,81.0,0.81,-3.36,0.1942
+spiky,c2,20261104-0848_spiky_c2_apply,20261104-0439_spiky_c1_traffic,386,406,209.78,222.94,-13.16,0.058,,5.8,0.0,0.0,-5.8,0.0
+spiky,c3,20261117-0622_spiky_c3v3_apply,20261104-0439_spiky_c1_traffic,386,206,209.78,112.63,97.15,0.1617,0.00166,16.17,9715.0,97.15,80.98,6.008
+spiky_seed9,c3,20261112-1408_spiky_c3v3_apply,20261112-1122_spiky_c1_traffic,119,53,63.38,28.21,35.18,0.1614,0.00459,16.14,3518.0,35.18,19.04,2.1797
+seasonal,c2,20261102-1539_seasonal_c2_apply,20261103-0647_seasonal_c1_traffic,3,8,2.44,6.51,-4.07,0.0347,,3.47,0.0,0.0,-3.47,0.0
+seasonal,c3,20261130-0459_seasonal_c3v3_apply,20261103-0647_seasonal_c1_traffic,3,6,2.44,4.88,-2.44,0.0413,,4.13,0.0,0.0,-4.13,0.0

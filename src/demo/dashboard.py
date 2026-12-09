@@ -23,6 +23,8 @@ import pandas as pd  # noqa: E402
 import streamlit as st  # noqa: E402
 
 from src.demo import data, envview, figures  # noqa: E402
+from src.evaluation import cost_benefit  # noqa: E402
+from src.evaluation.plot_results import PATTERN_NAME  # noqa: E402
 
 st.set_page_config(page_title="Proactive Lambda Scaling", page_icon="⚡", layout="wide")
 cfg = data.load_config()
@@ -36,7 +38,12 @@ def get_run(run: str):
 
 
 st.title("Prophet-based proactive scaling for AWS Lambda")
-tab_replay, tab_live = st.tabs(["▶ Replay a run", "● Live"])
+tab_replay, tab_live, tab_cost = st.tabs(["▶ Replay a run", "● Live", "$ Cost calculator"])
+
+
+@st.cache_data(show_spinner=False)
+def get_break_even():
+    return cost_benefit.break_even_table(cfg)
 
 # --- Replay ------------------------------------------------------------------------
 with tab_replay:
@@ -180,3 +187,57 @@ with tab_live:
 
         pc_panel()
         cw_panel()
+
+# --- Cost calculator -----------------------------------------------------------------
+with tab_cost:
+    cb = cfg["cost_benefit"]
+    be = get_break_even()
+    st.markdown("**Is the extra Provisioned Concurrency worth it for your workload?** "
+                "The extra cost and the cold starts avoided are measured (my 3×3 runs, PC period, "
+                "ap-south-1 list prices). What one cold start costs your business is not measured: "
+                "enter your own estimate.")
+    c = st.columns(3)
+    patterns = list(dict.fromkeys(be.pattern))
+    pattern = c[0].selectbox("Your traffic looks like", patterns, index=patterns.index("spiky"),
+                             format_func=lambda p: PATTERN_NAME[p])
+    monthly_requests = c[1].number_input("Requests per month", min_value=100_000,
+                                         value=int(cb["example_monthly_requests"]), step=10_000_000)
+    mode = c[2].radio("Value of one felt cold start", ["Abandonment × value", "Enter directly"])
+    if mode == "Abandonment × value":
+        v1, v2 = st.columns(2)
+        rate = v1.slider("Users who give up after a ~1-3 s wait (%)", 0.0, 20.0,
+                         float(cb["example_abandonment_rate"] * 100), 0.1) / 100
+        per_user = v2.number_input("Value of one abandoned action (USD)", min_value=0.0,
+                                   value=float(cb["example_value_per_abandoned_usd"]), step=0.5)
+        value = rate * per_user
+        st.caption(f"Value of one felt cold start = {rate:.1%} × \\${per_user:,.2f} = **\\${value:.4f}**")
+    else:
+        value = st.number_input("Value of one felt cold start (USD)", min_value=0.0, value=0.01,
+                                step=0.001, format="%.4f")
+
+    for _, r in be[be.pattern == pattern].iterrows():
+        m = cost_benefit.monthly(r, monthly_requests, value)
+        st.subheader(f"{r.condition.upper()} vs C1 (reactive)")
+        k = st.columns(4)
+        k[0].metric("Extra cost / month", f"${m['extra_cost_usd']:,.2f}")
+        k[1].metric("Cold starts avoided / month", f"{m['cold_starts_avoided']:,.0f}")
+        k[2].metric("Loss avoided / month", f"${m['loss_avoided_usd']:,.2f}")
+        net = m["net_saving_usd"]
+        k[3].metric("Net saving / month", f"{'-' if net < 0 else ''}${abs(net):,.2f}",
+                    delta="worth it" if m["net_saving_usd"] > 0 else "not worth it",
+                    delta_color="normal" if m["net_saving_usd"] > 0 else "inverse")
+        x0 = r.break_even_usd_per_cold_start
+        if x0 is None or pd.isna(x0):
+            st.warning(f"{r.condition.upper()} did not reduce felt cold starts on this traffic "
+                       f"({r.felt_cold_starts_c1} → {r.felt_cold_starts} in the PC period), so it never pays off.")
+        else:
+            st.info(f"Break-even: worth it if one felt cold start costs your business more than "
+                    f"**\\${x0:.4f}** ({r.felt_cold_starts_c1} → {r.felt_cold_starts} felt cold starts in the run).")
+
+    with st.expander("Measured inputs (all cells) and assumptions"):
+        st.dataframe(be[["pattern", "condition", "felt_cold_starts_c1", "felt_cold_starts", "felt_per_m_c1",
+                         "felt_per_m", "avoided_per_m", "extra_usd_per_m", "break_even_usd_per_cold_start"]],
+                     hide_index=True)
+        st.caption("Per million requests, PC period (run minutes 65–155). One run per cell. Scaling to your "
+                   "volume assumes the same traffic shape. List prices, no free tier or Savings Plans. "
+                   "Steady rests on a single cold start (1 → 0), so its break-even is very uncertain.")

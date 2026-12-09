@@ -150,6 +150,18 @@ results_figures:
     spiky_seed9: {c1: 20261112-1122_spiky_c1_traffic, c3: 20261112-1408_spiky_c3v3_apply}
     seasonal: {c1: 20261103-0647_seasonal_c1_traffic, c2: 20261102-1539_seasonal_c2_apply, c3: 20261130-0459_seasonal_c3v3_apply}
 
+cost_benefit:
+  # src/evaluation/cost_benefit.py and the dashboard "Cost calculator" tab (PP2 panel request).
+  # Measured: extra cost and felt cold starts per million requests vs C1, PC period, from the
+  # results_figures.cells runs. Break-even = the value one felt cold start must have for the extra
+  # PC spend to pay off. Everything below is an ILLUSTRATIVE assumption, not measured: the user
+  # replaces it with their own numbers in the calculator
+  out_dir: results/figures
+  example_monthly_requests: 100000000   # example workload (100 M requests / month)
+  example_abandonment_rate: 0.01        # example: 1 in 100 users who feel a cold start gives up
+  example_value_per_abandoned_usd: 1.0  # example: what one abandoned action is worth to the business
+  value_axis_usd: [0.0001, 1.0]         # figure x range: value of one felt cold start (log scale)
+
 demo:
   # src/demo/dashboard.py (streamlit run src/demo/dashboard.py). Replay needs a run's client log
   # (data/raw), decision log (results/controller, not for C1) and CloudWatch export (below);

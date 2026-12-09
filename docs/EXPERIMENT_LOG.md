@@ -2296,3 +2296,30 @@ resolved; details are in the run entries named.
     17), so the live fixed-PC run is still needed, and now matters more.
 - Literature: the gap "no published controller forecasts PC for Lambda" is wrong (Kyrychenko et al. 2025; Saravana
   Kumar and Samy 2025). PP2 deck corrected; the proposal and thesis wording still need it.
+
+### Analysis: 2026-12-09-1 (cost-benefit and break-even; PP2 panel request, offline, no AWS run)
+- Why: the PP2 panel asked for a cost comparison users can apply: what the system costs against what
+  they lose without it.
+- Method: `python -m src.evaluation.cost_benefit` (settings in `cost_benefit`), on the
+  `results_figures.cells` runs, PC period, ap-south-1 list prices. Measured: extra cost and felt cold
+  starts avoided per million requests vs C1. Not measured: what a felt cold start costs a business
+  (sandbox-lambda has no users), so it is an input and the result is a break-even:
+  extra cost per M ÷ cold starts avoided per M. Example workload values in the config are assumptions.
+- Output: `results/figures/fig7_break_even.{png,pdf}`, `results/figures/cost_benefit.csv`; dashboard tab
+  "$ Cost calculator" (user enters monthly requests and value per cold start).
+- Results (break-even value per felt cold start):
+  | Pattern | C2 | C3 v3 |
+  |---|---|---|
+  | Steady | $0.044 (1 → 0 felt) | $0.052 (1 → 0 felt) |
+  | Spiky seed 7 | never (386 → 406) | **$0.0017** (386 → 206) |
+  | Spiky seed 9 | — | **$0.0046** (119 → 53) |
+  | Seasonal | never (3 → 8) | never (3 → 6) |
+  - Example (100 M requests/month, 1% abandon × $1 = $0.01 per felt cold start): spiky C3 costs
+    $16.17/month extra and avoids ~9,700 felt cold starts ($97.15), net +$80.98; steady C3 net -$3.36;
+    seasonal C3 net -$4.13.
+- Reading: C3 pays off on spiky traffic even if a felt cold start is worth only ~0.2-0.5 cents; on
+  steady and seasonal traffic there are almost no cold starts to avoid, so the extra PC is not worth it.
+  Same conclusion as fig5, now in units a user can apply.
+- Limits: one run per cell; steady rests on a single cold start; scaling per million assumes the run's
+  traffic shape; list prices without free tier or Savings Plans; value per cold start is the user's
+  assumption (any industry latency/revenue figure needs a cited source).

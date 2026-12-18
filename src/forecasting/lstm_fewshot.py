@@ -119,28 +119,53 @@ def load_series(path: Path) -> np.ndarray:
     return pd.read_csv(path)["y"].to_numpy(dtype=float)[1:-1]
 
 
-def pretrain_files(test_pattern: str, cfg: dict) -> list[Path]:
-    """Every processed trace of the other patterns (leave-one-pattern-out), derived copies excluded."""
+def shared_traffic_corr(a: np.ndarray, b: np.ndarray) -> float:
+    """Correlation of minute-to-minute changes over the common length. Runs of the same pattern share
+    its shape, but the shape barely moves from one minute to the next; the seeded noise and spike
+    schedule do. A high value therefore means the same seed, i.e. the same traffic, not just the
+    same pattern (Analysis 2026-12-18-2)."""
+    n = min(len(a), len(b))
+    return float(np.corrcoef(np.diff(a[:n]), np.diff(b[:n]))[0, 1])
+
+
+def pretrain_files(test_pattern: str, cfg: dict, source: str = "other_patterns",
+                   test_path: Path | None = None) -> tuple[list[Path], dict]:
+    """Traces to pre-train on, derived copies excluded, and the shared-traffic check made.
+    other_patterns: every trace of the other patterns (leave-one-pattern-out).
+    same_pattern:   other runs of the same pattern (a "similar function"), minus any whose traffic
+                    is a copy of the test trace's (shared_traffic_corr above fewshot.shared_traffic_max_corr)."""
     lc = cfg["forecasting"]["lstm"]
-    files = sorted((REPO_ROOT / "data" / "processed").glob("*.csv"))
-    return [f for f in files
-            if pattern_of(f) != test_pattern and not any(f.stem.endswith(s) for s in lc["exclude_suffixes"])]
+    files = [f for f in sorted((REPO_ROOT / "data" / "processed").glob("*.csv"))
+             if not any(f.stem.endswith(s) for s in lc["exclude_suffixes"])]
+    if source == "other_patterns":
+        return [f for f in files if pattern_of(f) != test_pattern], {}
+    if source != "same_pattern":
+        raise ValueError(f"unknown pretrain source {source!r}")
+    limit = cfg["forecasting"]["fewshot"]["shared_traffic_max_corr"]
+    test_y = load_series(test_path)
+    corr = {f.name: round(shared_traffic_corr(load_series(f), test_y), 3)
+            for f in files if pattern_of(f) == test_pattern and f.stem != test_path.stem}
+    return [f for f in files if corr.get(f.name, np.inf) <= limit], corr
 
 
-def pretrain(test_pattern: str, cfg: dict) -> tuple[QuantileLSTM, dict]:
-    """Pre-trains on the other patterns' traces. Returns the model and a record of what it saw."""
+def pretrain(test_pattern: str, cfg: dict, source: str = "other_patterns",
+             test_path: Path | None = None) -> tuple[QuantileLSTM | None, dict]:
+    """Pre-trains on the chosen source. Returns the model (None when no trace qualifies) and a
+    record of what it saw."""
     lc, fc = cfg["forecasting"]["lstm"], cfg["forecasting"]
     horizon = fc["lead_time_minutes"]
-    files = pretrain_files(test_pattern, cfg)
+    files, corr = pretrain_files(test_pattern, cfg, source, test_path)
+    info = {"test_pattern": test_pattern, "source": source, "files": [f.name for f in files],
+            **({"shared_traffic_corr": corr} if corr else {})}
+    if not files:
+        return None, {**info, "windows": 0}
     pairs = [make_windows(load_series(f), lc["input_minutes"], horizon) for f in files]
     x = np.concatenate([p[0] for p in pairs])
     t = np.concatenate([p[1] for p in pairs])
     model = new_model(cfg, horizon)
     loss = train(model, x, t, quantile_levels(fc["confidence_interval"]), lc["pretrain_epochs"],
                  lc["pretrain_lr"], lc["batch_size"], lc["random_seed"])
-    info = {"test_pattern": test_pattern, "files": [f.name for f in files], "windows": len(x),
-            "final_pinball_loss": round(loss, 4)}
-    return model, info
+    return model, {**info, "windows": len(x), "final_pinball_loss": round(loss, 4)}
 
 
 def finetune(pretrained: QuantileLSTM, history: np.ndarray, cfg: dict) -> tuple[QuantileLSTM, int]:

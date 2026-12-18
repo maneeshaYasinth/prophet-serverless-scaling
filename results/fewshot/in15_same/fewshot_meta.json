@@ -1,0 +1,89 @@
+{
+  "traces": [
+    "data/processed/steady_c1_seed7_ec2_run1.csv",
+    "data/processed/spiky_c1_ec2_run2.csv",
+    "data/processed/seasonal_c3v3_seed7_apply_ec2_run1.csv"
+  ],
+  "pretrain_source": "same_pattern",
+  "lstm": {
+    "input_minutes": 15,
+    "hidden_size": 32,
+    "num_layers": 1,
+    "batch_size": 64,
+    "pretrain_epochs": 100,
+    "pretrain_lr": 0.001,
+    "finetune_scope": "head",
+    "finetune_epochs": 50,
+    "finetune_lr": 0.001,
+    "scratch_epochs": 100,
+    "random_seed": 42,
+    "exclude_suffixes": [
+      "_warm",
+      "_5min"
+    ]
+  },
+  "training_window_minutes": 60,
+  "horizon_minutes": 10,
+  "decision_horizons": [
+    6,
+    7,
+    8,
+    9
+  ],
+  "pretraining": [
+    {
+      "test_pattern": "steady",
+      "source": "same_pattern",
+      "files": [],
+      "shared_traffic_corr": {
+        "steady_c2_seed7_apply_ec2_run1.csv": 0.577,
+        "steady_c3v3_seed7_apply_ec2_run1.csv": 0.994
+      },
+      "windows": 0
+    },
+    {
+      "test_pattern": "spiky",
+      "source": "same_pattern",
+      "files": [
+        "spiky_c1_seed9_ec2_run1.csv",
+        "spiky_c3l2_apply_ec2_run1.csv",
+        "spiky_c3v2_apply_ec2_run1.csv",
+        "spiky_c3v3_seed7_apply_ec2_run1.csv",
+        "spiky_c3v3_seed7_demo90_apply_ec2_run1.csv",
+        "spiky_c3v3_seed9_apply_ec2_run1.csv"
+      ],
+      "shared_traffic_corr": {
+        "spiky_c1_ec2_run1.csv": 0.732,
+        "spiky_c1_ec2_run3.csv": 0.998,
+        "spiky_c1_seed9_ec2_run1.csv": 0.048,
+        "spiky_c2_apply_ec2_run1.csv": 0.991,
+        "spiky_c3full_apply_ec2_run1.csv": 0.646,
+        "spiky_c3l23_apply_ec2_run1.csv": 0.667,
+        "spiky_c3l2_apply_ec2_run1.csv": 0.241,
+        "spiky_c3v2_apply_ec2_run1.csv": -0.017,
+        "spiky_c3v3_seed7_apply_ec2_run1.csv": -0.304,
+        "spiky_c3v3_seed7_demo90_apply_ec2_run1.csv": -0.266,
+        "spiky_c3v3_seed9_apply_ec2_run1.csv": 0.077
+      },
+      "windows": 712,
+      "final_pinball_loss": 0.1063
+    },
+    {
+      "test_pattern": "seasonal",
+      "source": "same_pattern",
+      "files": [
+        "seasonal_c2dry_ec2_run2.csv",
+        "seasonal_c2dry_ec2_run3.csv"
+      ],
+      "shared_traffic_corr": {
+        "seasonal_c2dry_ec2_run1.csv": 0.428,
+        "seasonal_c2dry_ec2_run2.csv": 0.233,
+        "seasonal_c2dry_ec2_run3.csv": 0.075,
+        "seasonal_c3full_apply_ec2_run1.csv": 0.577,
+        "seasonal_train_run1.csv": 0.307
+      },
+      "windows": 136,
+      "final_pinball_loss": 0.0919
+    }
+  ]
+}

@@ -19,9 +19,15 @@ horizons and over the horizons a live decision uses (6..9, as in compare_forecas
     coverage     share of actuals inside [yhat_lower, yhat_upper]; the target is 95%
     above_upper  share of actuals above yhat_upper: minutes that Layer 2 would under-provision
 
+Variants (Analysis 2026-12-18-2): --input-minutes overrides lstm.input_minutes; --pretrain-source
+same_pattern pre-trains on other runs of the tested pattern whose traffic is not a copy of it (see
+lstm_fewshot.pretrain_files). With no qualifying trace the pre-trained variants are skipped. --tag
+writes to results/fewshot/<tag>/ so variants do not overwrite each other.
+
 Usage (from the repo root; traces default to forecasting.fewshot.eval_traces):
     python -m src.evaluation.fewshot_eval
     python -m src.evaluation.fewshot_eval data/processed/spiky_c1_ec2_run2.csv
+    python -m src.evaluation.fewshot_eval --input-minutes 30 --pretrain-source same_pattern --tag in30_same
 """
 
 import argparse
@@ -55,7 +61,7 @@ STYLE = {"prophet": ("Prophet (C2 model)", ACTUAL_COLOR, "-"),
          "snaive": ("Seasonal naive", "#52514e", "--")}
 
 
-def evaluate_trace(path: Path, cfg: dict) -> tuple[pd.DataFrame, dict]:
+def evaluate_trace(path: Path, cfg: dict, source: str) -> tuple[pd.DataFrame, dict]:
     fc = cfg["forecasting"]
     horizon, window = fc["lead_time_minutes"], fc["rolling"]["training_window_minutes"]
     first = fc["lstm"]["input_minutes"]
@@ -63,15 +69,17 @@ def evaluate_trace(path: Path, cfg: dict) -> tuple[pd.DataFrame, dict]:
     period = cfg["traffic_patterns"][pattern].get("period_minutes")
     df = pd.read_csv(path, parse_dates=["ds"])[["ds", "y"]].iloc[1:-1].reset_index(drop=True)
 
-    pretrained, info = pretrain(pattern, cfg)
+    pretrained, info = pretrain(pattern, cfg, source, path)
     rows = []
     for t in range(first, len(df) - horizon + 1):
         hist = df.iloc[max(0, t - window):t]
         actual = df.iloc[t:t + horizon]
         y_hist = hist.y.to_numpy(dtype=float)
-        tuned, n_pairs = finetune(pretrained, y_hist, cfg)
-        fcsts = {"lstm_fewshot": lstm_forecast(tuned, y_hist, actual.ds, cfg),
-                 "lstm_zeroshot": lstm_forecast(pretrained, y_hist, actual.ds, cfg)}
+        fcsts, n_pairs = {}, None
+        if pretrained is not None:
+            tuned, n_pairs = finetune(pretrained, y_hist, cfg)
+            fcsts["lstm_fewshot"] = lstm_forecast(tuned, y_hist, actual.ds, cfg)
+            fcsts["lstm_zeroshot"] = lstm_forecast(pretrained, y_hist, actual.ds, cfg)
         scratch = from_scratch(y_hist, cfg)
         if scratch is not None:
             fcsts["lstm_scratch"] = lstm_forecast(scratch, y_hist, actual.ds, cfg)
@@ -149,22 +157,28 @@ def plot(r: pd.DataFrame, window: int, decision_h: range, out_path: Path):
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("traces", nargs="*", help="processed CSVs; default forecasting.fewshot.eval_traces")
+    p.add_argument("--input-minutes", type=int, help="override forecasting.lstm.input_minutes")
+    p.add_argument("--pretrain-source", choices=["other_patterns", "same_pattern"], default="other_patterns")
+    p.add_argument("--tag", help="write to results/fewshot/<tag>/")
     args = p.parse_args()
     cfg = yaml.safe_load(CONFIG_PATH.read_text())
+    if args.input_minutes:
+        cfg["forecasting"]["lstm"]["input_minutes"] = args.input_minutes
+    out_dir = OUT_DIR / args.tag if args.tag else OUT_DIR
     fc, ctl = cfg["forecasting"], cfg["controller"]
     lo = ctl["cloudwatch_delay_minutes"] + ctl["pc_ready_minutes"] + 1
     decision_h = range(lo, fc["regressor_lag_minutes"] + 1)
 
     logging.getLogger("cmdstanpy").disabled = True
     np.random.seed(fc["rolling"]["random_seed"])  # Prophet's uncertainty sampling
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     paths = [REPO_ROOT / t for t in (args.traces or fc["fewshot"]["eval_traces"])]
     all_rows, pretrain_info = [], []
     for path in paths:
         start = time.time()
-        rows, info = evaluate_trace(path, cfg)
-        rows.to_csv(OUT_DIR / f"{path.stem}_fewshot_forecasts.csv", index=False)
+        rows, info = evaluate_trace(path, cfg, args.pretrain_source)
+        rows.to_csv(out_dir / f"{path.stem}_fewshot_forecasts.csv", index=False)
         all_rows.append(rows)
         pretrain_info.append(info)
         print(f"{path.stem}: {rows.history_minutes.nunique()} origins, pre-trained on {info['windows']} "
@@ -172,16 +186,17 @@ def main():
 
     r = add_errors(pd.concat(all_rows, ignore_index=True))
     table = summarize(r, fc["fewshot"]["bucket_edges_minutes"], decision_h)
-    table.to_csv(OUT_DIR / "fewshot_summary.csv")
-    (OUT_DIR / "fewshot_meta.json").write_text(json.dumps(
-        {"traces": [str(p.relative_to(REPO_ROOT)) for p in paths], "lstm": fc["lstm"],
+    table.to_csv(out_dir / "fewshot_summary.csv")
+    (out_dir / "fewshot_meta.json").write_text(json.dumps(
+        {"traces": [str(p.relative_to(REPO_ROOT)) for p in paths], "pretrain_source": args.pretrain_source,
+         "lstm": fc["lstm"],
          "training_window_minutes": fc["rolling"]["training_window_minutes"],
          "horizon_minutes": fc["lead_time_minutes"], "decision_horizons": list(decision_h),
          "pretraining": pretrain_info}, indent=2))
-    plot(r, fc["rolling"]["training_window_minutes"], decision_h, OUT_DIR / "fewshot_wmape")
+    plot(r, fc["rolling"]["training_window_minutes"], decision_h, out_dir / "fewshot_wmape")
     with pd.option_context("display.width", 200, "display.max_columns", 20):
         print(table)
-    print(f"Saved to {OUT_DIR}")
+    print(f"Saved to {out_dir}")
 
 
 if __name__ == "__main__":

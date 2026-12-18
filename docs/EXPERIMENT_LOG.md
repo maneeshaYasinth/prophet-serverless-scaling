@@ -2362,3 +2362,35 @@ resolved; details are in the run entries named.
 - Limits: one trace per pattern; LSTM settings set once, not tuned (input length matters most, see 3);
   synthetic patterns are a poor pre-training source. Fairer next tests: input >= 30 min; pre-train on other
   runs of the same pattern (a "similar function"); a real multi-function trace (e.g. Azure Functions 2019).
+
+### Analysis: 2026-12-18-2 (few-shot LSTM, fairer tests: 30-min input, same-pattern pre-training; offline)
+- Why: 2026-12-18-1 left two objections open: a 15-min input cannot see a 30-min cycle, and other-pattern
+  pre-training may simply be the wrong source.
+- Method: `fewshot_eval` with `--input-minutes 30` and/or `--pretrain-source same_pattern`; outputs in
+  `results/fewshot/{in30_other,in15_same,in30_same}/` (2026-12-18-1 = in15_other, `results/fewshot/`).
+  Same-pattern pre-training uses other runs of the tested pattern, minus copies of its traffic: a trace is a
+  copy when its minute-to-minute changes correlate > 0.3 with the test trace's
+  (`fewshot.shared_traffic_max_corr`; values cluster at 0.43-1.0 and -0.30-0.24, one at 0.31, left out).
+  Left: spiky 6 traces (622-712 windows), seasonal 2 (106-136 windows), steady none (all runs seed 7), so
+  steady has no pre-trained variant in the same-pattern runs. Prophet numbers are identical across variants.
+- Results, wMAPE at 6-9 min ahead (%), 60+ min since start (15-29 min in brackets where the input allows):
+  | Pattern | Prophet | Best LSTM (variant) | 15-29 min: Prophet vs best LSTM |
+  |---|---|---|---|
+  | Steady | 7.3 | 7.2 scratch (in30) | 9.4 vs 10.7 |
+  | Spiky | 56.2 | **39.9 zero-shot (in30_same)** | 74.3 vs **47.3** zero-shot (in15_same) |
+  | Seasonal | **8.6** | 39.0 zero-shot (in30_same) | 237.5 vs **49.1** zero-shot (in15_same) |
+  - Spiky, in30_same, 60+: zero-shot LSTM closer than Prophet in 65% of paired forecasts; above the upper band
+    4.2% vs 10.5% of minutes, coverage 94.0% vs 89.5%, but mean yhat_upper 29% higher (3.36 vs 2.60 x mean
+    traffic), so part of the gain is extra provisioning.
+- Reading:
+  1. The pre-training source decides it: same-pattern pre-training removes the negative transfer
+     (spiky few-shot 99.7% -> 48.0% at 15-min input). Transfer works between similar functions only.
+  2. Spiky: a pre-trained LSTM forecasts better than vanilla Prophet from minute 15 on. This is the one
+     pattern where Prophet is clearly beaten, and it is the pattern where C3 matters most live.
+  3. Seasonal: the 30-min input helps (zero-shot 63.2 -> 39.0%) but Prophet stays ~4.5x better once it has a
+     full cycle; seasonal naive (12.2%) also beats every LSTM. Before 30 min, every LSTM beats Prophet.
+  4. Steady: no practical difference.
+  5. Fine-tuning the output layer rarely beat zero-shot (it did only on spiky 30-44 at 15-min input): with
+     a handful of pairs it overfits. Pre-training carries the benefit, not the few-shot step.
+- Limits: one test trace per pattern; seasonal same-pattern pre-training saw only 2 traces; compared with
+  vanilla Prophet (C2's model), not C3's layers; forecast error only, no replay of PC or cold starts.

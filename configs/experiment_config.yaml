@@ -92,6 +92,32 @@ forecasting:
     max_d: 1
     max_q: 2
     kpss_alpha: 0.05             # KPSS null = stationary; difference if rejected at 5%
+  # Few-shot LSTM benchmark (supervisor request 2026-12-18; src/forecasting/lstm_fewshot.py), offline only.
+  # Pre-trained on the OTHER traffic patterns' traces (leave-one-pattern-out), then its output layer is
+  # fine-tuned on the few minutes the new function has. These values were set once, not tuned; a
+  # sensitivity sweep is future work.
+  lstm:
+    input_minutes: 15            # half a 30-min cycle; holds a 3-min spike's rise and fall, and lets the
+                                 # model forecast from minute 15 (Prophet's controller waits 60)
+    hidden_size: 32              # ~5.5k weights in all: small next to ~2k pre-training windows
+    num_layers: 1
+    batch_size: 64
+    pretrain_epochs: 100
+    pretrain_lr: 0.001           # Adam's default
+    finetune_scope: "head"       # few-shot: adapt only the output layer (~1k weights); "all" = every weight
+    finetune_epochs: 50
+    finetune_lr: 0.001
+    scratch_epochs: 100          # same budget as pre-training, for the trained-from-scratch comparison
+    random_seed: 42
+    exclude_suffixes: ["_warm", "_5min"]   # derived copies of a run (filtered / resampled), not new traffic
+  # Few-shot evaluation (src/evaluation/fewshot_eval.py): accuracy against minutes since the function
+  # started. Same three traces as the ARIMA comparison, first and last (partial) minute trimmed
+  fewshot:
+    eval_traces:
+      - data/processed/steady_c1_seed7_ec2_run1.csv
+      - data/processed/spiky_c1_ec2_run2.csv
+      - data/processed/seasonal_c3v3_seed7_apply_ec2_run1.csv
+    bucket_edges_minutes: [15, 30, 45, 60]   # history buckets for the summary table; 60+ = Prophet's normal regime
 
 # Realism added to every pattern by TrafficPatternShape (seeded, so identical across
 # C1/C2/C3). Without it the EC2 traffic repeats almost exactly and a copy-last-cycle

@@ -2323,3 +2323,42 @@ resolved; details are in the run entries named.
 - Limits: one run per cell; steady rests on a single cold start; scaling per million assumes the run's
   traffic shape; list prices without free tier or Savings Plans; value per cold start is the user's
   assumption (any industry latency/revenue figure needs a cited source).
+
+### Analysis: 2026-12-18-1 (few-shot LSTM vs Prophet; supervisor request, offline, no AWS run)
+- Why: supervisor (email after PP2) asked for an LSTM with few-shot learning, compared with the
+  existing approach. Few-shot also targets the no-history weakness: Prophet's controller waits 60 min.
+- Method: `python -m src.evaluation.fewshot_eval` (settings `forecasting.lstm`, `forecasting.fewshot`),
+  plus `rolling_forecast --model lstm --trim-edges` and `compare_forecasters --models lstm` on the same three
+  traces as the ARIMA benchmark (2026-12-03-4). LSTM: 15-min input, 1 layer x 32, quantile outputs
+  (2.5/50/97.5%, pinball loss), each window scaled by its input mean. Pre-trained leave-one-pattern-out
+  (the tested pattern never seen; 917-2011 windows from 9-18 traces), output layer fine-tuned on the pairs
+  before each origin. Compared: few-shot, zero-shot (pre-trained only), from scratch (this trace only),
+  Prophet (C2 model, window min(t, 60)), seasonal naive (seasonal only). torch 2.16.0, seed 42; reruns identical.
+- Output: `results/fewshot/` (fewshot_summary.csv, fewshot_meta.json, fewshot_wmape.{png,pdf}, per-trace
+  forecasts); `results/rolling_forecast/*_lstm_*` and `*_comparison_lstm*`.
+- Results, wMAPE at the decision's 6-9 min ahead (%), by minutes since the function started:
+  | Pattern | Model | 15-29 | 30-44 | 45-59 | 60+ |
+  |---|---|---|---|---|---|
+  | Steady | Prophet | 9.4 | 7.0 | 6.1 | 7.3 |
+  | Steady | LSTM few-shot | 15.9 | 13.7 | 9.5 | 14.3 |
+  | Steady | LSTM scratch | 10.7 | 7.2 | 6.0 | 8.5 |
+  | Spiky | Prophet | 74.3 | 59.2 | 50.3 | 56.2 |
+  | Spiky | LSTM few-shot | 125.0 | 50.8 | 105.4 | 99.7 |
+  | Spiky | LSTM scratch | 65.2 | 59.5 | 37.7 | 48.7 |
+  | Seasonal | Prophet | 237.5 | 13.5 | 8.7 | 8.6 |
+  | Seasonal | LSTM few-shot | 78.2 | 96.2 | 102.7 | 86.0 |
+  | Seasonal | LSTM zero-shot | 65.0 | 60.3 | 71.5 | 63.2 |
+  | Seasonal | Seasonal naive | - | 13.7 | 14.7 | 12.2 |
+  - Standard 60-min regime (compare_forecasters, all origins): Prophet beats the few-shot LSTM on every
+    pattern: skill 0.49 steady, 0.44 spiky, 0.90 seasonal (h6-9); Prophet closer in 71-94% of forecasts.
+- Reading:
+  1. Pre-training on other patterns did not help: few-shot was worse than from-scratch on steady and spiky
+     (negative transfer). With only three synthetic patterns, the other two are too unlike the tested one.
+  2. The only place an LSTM beat Prophet: seasonal at 15-29 min (zero-shot 65% vs Prophet 238%; Prophet's
+     30-min seasonality fitted on under one cycle fails), and from-scratch on spiky at 45+ min (38-49% vs
+     50-56%, fewer minutes above the upper band: 3-8% vs 7-11%).
+  3. Seasonal LSTM error peaks every 30 min (fig, panel c): a 15-min input is half a cycle, so the model
+     cannot know the phase and overshoots at each turn. A design limit, not noise.
+- Limits: one trace per pattern; LSTM settings set once, not tuned (input length matters most, see 3);
+  synthetic patterns are a poor pre-training source. Fairer next tests: input >= 30 min; pre-train on other
+  runs of the same pattern (a "similar function"); a real multi-function trace (e.g. Azure Functions 2019).

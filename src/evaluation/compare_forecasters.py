@@ -2,7 +2,7 @@
 Prophet vs benchmark forecasters on the same walk-forward forecasts.
 
 Reads results/rolling_forecast/<name>_forecasts.csv (Prophet) and <name>_<model>_forecasts.csv
-for each benchmark (snaive = seasonal naive, arima = auto-ARIMA), which share origins,
+for each benchmark (snaive = seasonal naive, arima = auto-ARIMA, lstm = few-shot LSTM), which share origins,
 horizons and actuals, and reports per model:
 - MAE, MAPE, 95%-band coverage and band width, over all horizons and over the horizons a
   live decision uses (decision_horizons below: steps_ahead 6-9, forecasting.regressor_lag_minutes)
@@ -28,10 +28,11 @@ from src.evaluation.rolling_forecast import ACTUAL_COLOR, CONFIG_PATH, RESULTS_D
 # Prophet is the subject (blue); benchmarks are quiet (grey, and a muted second hue)
 STYLE = {"prophet": ("Prophet", ACTUAL_COLOR),
          "snaive": ("Seasonal naive (same minute, one cycle ago)", "#a3a29c"),
-         "arima": ("Auto-ARIMA (order chosen per window)", "#eb6834")}
+         "arima": ("Auto-ARIMA (order chosen per window)", "#eb6834"),
+         "lstm": ("Few-shot LSTM (pre-trained on other patterns)", "#52514e")}
 
 
-SHORT = {"snaive": "seasonal naive", "arima": "auto-ARIMA"}
+SHORT = {"snaive": "seasonal naive", "arima": "auto-ARIMA", "lstm": "few-shot LSTM"}
 
 
 def load(name: str, model: str) -> pd.DataFrame:
@@ -52,7 +53,7 @@ def stats(df: pd.DataFrame) -> dict:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("name", help="data file stem, e.g. seasonal_c2dry_ec2_run1")
-    p.add_argument("--models", nargs="+", default=["snaive"], choices=["snaive", "arima"],
+    p.add_argument("--models", nargs="+", default=["snaive"], choices=["snaive", "arima", "lstm"],
                    help="benchmarks to compare with Prophet")
     args = p.parse_args()
     cfg = yaml.safe_load(CONFIG_PATH.read_text())

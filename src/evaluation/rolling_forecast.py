@@ -52,14 +52,17 @@ def rolling_origin_forecast(
     fourier_order: int,
     model: str = "prophet",
     arima_cfg: dict | None = None,
+    lstm_model=None,
+    cfg: dict | None = None,
 ) -> pd.DataFrame:
     """
     Returns one row per (origin, horizon step) with columns:
     origin, ds, h, y, yhat, yhat_lower, yhat_upper.
     `df` must be a regular 1-minute series with columns ds, y.
-    model: "prophet" (C2), "snaive" (seasonal-naive benchmark) or "arima" (auto-ARIMA
-    benchmark, settings arima_cfg); all see exactly the same windows, so their errors are
-    directly comparable.
+    model: "prophet" (C2), "snaive" (seasonal-naive benchmark), "arima" (auto-ARIMA
+    benchmark, settings arima_cfg) or "lstm" (few-shot LSTM: lstm_model pre-trained on the other
+    patterns, its output layer fine-tuned on each window; settings cfg); all see exactly the same
+    windows, so their errors are directly comparable.
     """
     rows = []
     for origin in range(window, len(df) - horizon + 1, step):
@@ -73,6 +76,12 @@ def rolling_origin_forecast(
             from src.forecasting.arima_forecast import arima_forecast
 
             fcst = arima_forecast(train, actual.ds, interval_width, **arima_cfg)
+        elif model == "lstm":
+            # Imported here for the same reason: torch is an offline-benchmark dependency
+            from src.forecasting.lstm_fewshot import finetune, lstm_forecast
+
+            y_train = train.y.to_numpy(dtype=float)
+            fcst = lstm_forecast(finetune(lstm_model, y_train, cfg)[0], y_train, actual.ds, cfg)
         else:
             fitted = fit_vanilla_prophet(
                 train,
@@ -158,8 +167,8 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("data", help="Prophet-ready CSV with ds, y (1-minute steps)")
     p.add_argument("--pattern", default="seasonal", help="traffic_patterns key in the config")
-    p.add_argument("--model", choices=["prophet", "snaive", "arima"], default="prophet",
-                   help="forecaster; snaive / arima outputs get a _snaive / _arima suffix")
+    p.add_argument("--model", choices=["prophet", "snaive", "arima", "lstm"], default="prophet",
+                   help="forecaster; benchmark outputs get a _snaive / _arima / _lstm suffix")
     p.add_argument("--trim-edges", action="store_true",
                    help="drop the first and last minute (partial: the run starts and ends mid-minute)")
     args = p.parse_args()
@@ -176,6 +185,11 @@ def main():
     df = pd.read_csv(args.data, parse_dates=["ds"])[["ds", "y"]]
     if args.trim_edges:
         df = df.iloc[1:-1].reset_index(drop=True)
+    lstm_model = lstm_info = None
+    if args.model == "lstm":
+        from src.forecasting.lstm_fewshot import pretrain
+
+        lstm_model, lstm_info = pretrain(args.pattern, cfg)  # leave-one-pattern-out: never sees this trace
     results = rolling_origin_forecast(
         df,
         window=roll["training_window_minutes"],
@@ -186,6 +200,8 @@ def main():
         fourier_order=roll["fourier_order"],
         model=args.model,
         arima_cfg=fc["arima"],
+        lstm_model=lstm_model,
+        cfg=cfg,
     )
     if results.empty:
         raise SystemExit("No complete forecast origins: series shorter than window + horizon.")
@@ -208,6 +224,7 @@ def main():
         "origins": int(results.origin.nunique()),
         **({"arima_orders": results[results.h == 1].order.value_counts().to_dict()}
            if args.model == "arima" else {}),
+        **({"lstm": fc["lstm"], "lstm_pretraining": lstm_info} if args.model == "lstm" else {}),
         "negative_yhat_lower_pct": round(float((results.yhat_lower < 0).mean() * 100), 2),
         "per_horizon": summary.round(3).reset_index().to_dict(orient="records"),
     }

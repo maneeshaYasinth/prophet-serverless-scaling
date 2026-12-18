@@ -1,0 +1,129 @@
+{
+  "data": "data/processed/spiky_c1_ec2_run2.csv",
+  "model": "lstm",
+  "trim_edges": true,
+  "pattern": "spiky",
+  "training_window_minutes": 60,
+  "horizon_minutes": 10,
+  "step_minutes": 1,
+  "seasonality_period_minutes": null,
+  "fourier_order": 3,
+  "interval_width": 0.95,
+  "origins": 83,
+  "lstm": {
+    "input_minutes": 15,
+    "hidden_size": 32,
+    "num_layers": 1,
+    "batch_size": 64,
+    "pretrain_epochs": 100,
+    "pretrain_lr": 0.001,
+    "finetune_scope": "head",
+    "finetune_epochs": 50,
+    "finetune_lr": 0.001,
+    "scratch_epochs": 100,
+    "random_seed": 42,
+    "exclude_suffixes": [
+      "_warm",
+      "_5min"
+    ]
+  },
+  "lstm_pretraining": {
+    "test_pattern": "spiky",
+    "files": [
+      "seasonal_c2dry_ec2_run1.csv",
+      "seasonal_c2dry_ec2_run2.csv",
+      "seasonal_c2dry_ec2_run3.csv",
+      "seasonal_c3full_apply_ec2_run1.csv",
+      "seasonal_c3v3_seed7_apply_ec2_run1.csv",
+      "seasonal_train_run1.csv",
+      "steady_c1_seed7_ec2_run1.csv",
+      "steady_c2_seed7_apply_ec2_run1.csv",
+      "steady_c3v3_seed7_apply_ec2_run1.csv"
+    ],
+    "windows": 917,
+    "final_pinball_loss": 0.0264
+  },
+  "negative_yhat_lower_pct": 42.17,
+  "per_horizon": [
+    {
+      "h": 1,
+      "n": 83,
+      "mae": 11266.338,
+      "mape_pct": 53.179,
+      "coverage_pct": 83.133,
+      "mean_band_width": 41501.341
+    },
+    {
+      "h": 2,
+      "n": 83,
+      "mae": 12457.774,
+      "mape_pct": 60.715,
+      "coverage_pct": 81.928,
+      "mean_band_width": 42956.911
+    },
+    {
+      "h": 3,
+      "n": 83,
+      "mae": 13404.017,
+      "mape_pct": 67.647,
+      "coverage_pct": 83.133,
+      "mean_band_width": 45423.695
+    },
+    {
+      "h": 4,
+      "n": 83,
+      "mae": 15131.351,
+      "mape_pct": 78.801,
+      "coverage_pct": 79.518,
+      "mean_band_width": 44834.15
+    },
+    {
+      "h": 5,
+      "n": 83,
+      "mae": 16900.288,
+      "mape_pct": 91.053,
+      "coverage_pct": 78.313,
+      "mean_band_width": 45762.559
+    },
+    {
+      "h": 6,
+      "n": 83,
+      "mae": 18182.225,
+      "mape_pct": 102.72,
+      "coverage_pct": 66.265,
+      "mean_band_width": 47251.549
+    },
+    {
+      "h": 7,
+      "n": 83,
+      "mae": 20298.811,
+      "mape_pct": 113.695,
+      "coverage_pct": 61.446,
+      "mean_band_width": 48169.008
+    },
+    {
+      "h": 8,
+      "n": 83,
+      "mae": 20601.958,
+      "mape_pct": 113.968,
+      "coverage_pct": 59.036,
+      "mean_band_width": 46770.139
+    },
+    {
+      "h": 9,
+      "n": 83,
+      "mae": 20225.122,
+      "mape_pct": 109.662,
+      "coverage_pct": 60.241,
+      "mean_band_width": 46457.987
+    },
+    {
+      "h": 10,
+      "n": 83,
+      "mae": 19880.439,
+      "mape_pct": 106.435,
+      "coverage_pct": 69.88,
+      "mean_band_width": 48420.481
+    }
+  ]
+}

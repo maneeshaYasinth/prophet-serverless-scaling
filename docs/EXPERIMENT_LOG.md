@@ -2394,3 +2394,22 @@ resolved; details are in the run entries named.
      a handful of pairs it overfits. Pre-training carries the benefit, not the few-shot step.
 - Limits: one test trace per pattern; seasonal same-pattern pre-training saw only 2 traces; compared with
   vanilla Prophet (C2's model), not C3's layers; forecast error only, no replay of PC or cold starts.
+
+### Analysis: 2026-12-27-1 (one-metric ranking of all forecasters; supervisor request, offline, no AWS run)
+- Why: the supervisor asked for all time-series models to be presented together and the most accurate one
+  highlighted. 2026-12-03-4 reported ARIMA in MAE and 2026-12-18-2 reported LSTM in wMAPE, so no single
+  ranking existed.
+- Method: wMAPE (sum |y - max(0, yhat)| / sum y) at 6-9 min ahead, recomputed from the saved rolling
+  forecasts in `results/rolling_forecast/` (`<run>_forecasts.csv` = Prophet, `_arima_`, `_snaive_`), on the
+  same test runs as 2026-12-18-2 (seasonal_c3v3_seed7_apply_ec2_run1, spiky_c1_ec2_run2,
+  steady_c1_seed7_ec2_run1). Same origins for every model (340 / 332 / 340 forecasts). Prophet reproduces
+  the 2026-12-18-2 values exactly, so the numbers are comparable. No new model fits.
+- Results, wMAPE at 6-9 min ahead (%), 60+ min since start:
+  | Pattern | Prophet | auto-ARIMA | Seasonal naive | Best LSTM (2026-12-18-2) | Most accurate |
+  |---|---|---|---|---|---|
+  | Steady | 7.3 | 7.9 | - | 7.2 | tie (Prophet / LSTM) |
+  | Spiky | 56.2 | 57.8 | - | **39.9** | pre-trained LSTM |
+  | Seasonal | **8.6** | 20.1 | 12.2 | 39.0 | Prophet |
+- Reading: Prophet is the most accurate on seasonal traffic and ties on steady; on spiky traffic a
+  same-pattern pre-trained LSTM wins and Prophet and ARIMA are about equal. Ranking matches the MAE results
+  of 2026-12-03-4.
